@@ -155,13 +155,16 @@ FRONTEND_ORIGIN_REGEX=https://.*\.vercel\.app
 
 The regex is optional, but it helps if you want to allow Vercel preview deployments without updating the backend for every preview URL.
 
-### Optional backend environment variable
+### Backend CORS origins
 
-The backend supports a frontend origin for CORS:
+`FRONTEND_ORIGINS` accepts a comma-separated list. Include the frontend origin you use locally as well as any deployed frontend origins:
 
 ```env
-FRONTEND_ORIGIN=http://localhost:5173
+FRONTEND_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,https://your-frontend.vercel.app
 ```
+
+If you use `FRONTEND_ORIGIN` instead, it can also be set alongside `FRONTEND_ORIGINS` to add one more allowed origin.
+Local `localhost` and `127.0.0.1` frontends are also accepted on any port, including when Vite selects a different port because `5173` is already in use.
 
 ## How It Works
 

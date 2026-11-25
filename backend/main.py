@@ -56,8 +56,13 @@ cors_kwargs = {
 }
 
 frontend_origin_regex = os.getenv("FRONTEND_ORIGIN_REGEX")
+local_origin_regex = r"https?://(?:localhost|127\.0\.0\.1)(?::\d+)?"
 if frontend_origin_regex:
-    cors_kwargs["allow_origin_regex"] = frontend_origin_regex.strip()
+    cors_kwargs["allow_origin_regex"] = (
+        f"(?:{frontend_origin_regex.strip()})|(?:{local_origin_regex})"
+    )
+else:
+    cors_kwargs["allow_origin_regex"] = local_origin_regex
 
 app.add_middleware(
     CORSMiddleware,
