@@ -142,6 +142,8 @@ uvicorn main:app --reload
 
 The backend will usually run at `http://localhost:8000`.
 
+YouTube downloads require a JavaScript runtime: Node.js 22+ or Deno 2.3+ must be available on `PATH`. The backend automatically enables Node.js when it is available; otherwise, yt-dlp uses its default Deno runtime.
+
 ### Production notes
 
 The backend is production-ready for Render with `yt-dlp` and ffmpeg support. It exposes both `Content-Disposition` and `Content-Length` so the frontend can show filename and download progress correctly across origins.
@@ -181,6 +183,7 @@ Local `localhost` and `127.0.0.1` frontends are also accepted on any port, inclu
 - Do not commit `backend/downloads/` contents because they are generated at runtime.
 - If the frontend cannot reach the backend, confirm `VITE_API_BASE_URL` and `FRONTEND_ORIGIN` match your local ports.
 - If downloads fail, verify that the pasted URL is supported by `yt-dlp`.
+- Keep `yt-dlp` up to date. The backend leaves YouTube player-client selection to `yt-dlp` because hard-coding clients can make formats unavailable.
 - If you want broader format conversion support, make sure `ffmpeg` is available in your environment. The backend now includes `imageio-ffmpeg` so it can usually resolve an ffmpeg binary automatically.
 - Before publishing, review `.gitignore` so temporary files, logs, and caches stay out of GitHub.
 

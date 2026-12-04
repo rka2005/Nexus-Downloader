@@ -16,42 +16,71 @@
   --color-accent-cyan: #22d3ee;
   --color-accent-emerald: #34d399;
 
-  --color-glass-white-5: rgba(255, 255, 255, 0.05);
+  --color-glass-white-5: rgba(255, 255, 255, 0.045);
   --color-glass-white-8: rgba(255, 255, 255, 0.08);
   --color-glass-white-12: rgba(255, 255, 255, 0.12);
-  --color-glass-white-20: rgba(255, 255, 255, 0.20);
+  --color-glass-white-20: rgba(255, 255, 255, 0.22);
 
-  --animate-fade-in: fade-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  --animate-slide-up: slide-up 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  --animate-fade-in: fade-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  --animate-slide-up: slide-up 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   --animate-float: float 6s ease-in-out infinite;
-  --animate-glow-pulse: glow-pulse 4s ease-in-out infinite;
+  --animate-glow-pulse: glow-pulse 5s ease-in-out infinite;
   --animate-spin-slow: spin 3s linear infinite;
   --animate-shimmer: shimmer 2s linear infinite;
 }
 
 @keyframes fade-in {
-  from { opacity: 0; transform: translateY(12px); }
+  from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes slide-up {
-  from { opacity: 0; transform: translateY(30px) scale(0.97); }
+  from { opacity: 0; transform: translateY(28px) scale(0.975); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 @keyframes float {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-12px); }
+  50% { transform: translateY(-10px); }
 }
 
 @keyframes glow-pulse {
-  0%, 100% { opacity: 0.4; }
-  50% { opacity: 0.7; }
+  0%, 100% { opacity: 0.35; transform: scale(1); }
+  50% { opacity: 0.65; transform: scale(1.06); }
 }
 
 @keyframes shimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
+}
+
+@keyframes sheen-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
+}
+
+.progress-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.progress-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  animation: sheen-slide 1.8s ease-in-out infinite;
+}
+
+/* Subtle dot-grid backdrop */
+.bg-grid-mesh {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+
+[data-theme="light"] .bg-grid-mesh {
+  background-image: radial-gradient(rgba(32, 35, 51, 0.08) 1px, transparent 1px);
 }
 
 /* ---------- Base resets ---------- */
@@ -85,48 +114,57 @@ select option {
   color: #e2e8f0;
 }
 
-/* The existing utility classes stay shared between modes; these tokens tune their surfaces for daylight. */
+/* ---------- Light Theme Overrides ---------- */
 [data-theme="light"] body {
-  background-color: #f4f5f8;
-  color: #202333;
+  background-color: #f3f5fa;
+  color: #1e2235;
 }
 
 [data-theme="light"] .bg-dark-900,
 [data-theme="light"] [class*="bg-dark-900"] {
-  background-color: rgba(255, 255, 255, 0.84);
+  background-color: rgba(255, 255, 255, 0.88);
 }
 
 [data-theme="light"] .bg-dark-800,
 [data-theme="light"] [class*="bg-dark-800"] {
-  background-color: rgba(235, 237, 244, 0.88);
+  background-color: rgba(235, 238, 247, 0.9);
 }
 
 [data-theme="light"] [class*="bg-glass-white"] {
-  background-color: rgba(255, 255, 255, 0.72);
+  background-color: rgba(255, 255, 255, 0.78);
 }
 
 [data-theme="light"] [class*="border-glass-white"] {
-  border-color: rgba(32, 35, 51, 0.12);
+  border-color: rgba(30, 34, 53, 0.11);
+}
+
+[data-theme="light"] .text-white {
+  color: #16192b;
+}
+
+[data-theme="light"] .btn-primary-gradient,
+[data-theme="light"] .btn-primary-gradient * {
+  color: #ffffff;
 }
 
 [data-theme="light"] .text-slate-200,
 [data-theme="light"] .text-slate-300 {
-  color: #272b3d;
+  color: #25293e;
 }
 
 [data-theme="light"] .text-slate-400 {
-  color: #62697d;
+  color: #555c72;
 }
 
 [data-theme="light"] .text-slate-500 {
-  color: #7c8498;
+  color: #6b7388;
 }
 
 [data-theme="light"] .text-slate-600 {
-  color: #9aa1b1;
+  color: #848ca0;
 }
 
 [data-theme="light"] select option {
   background: #ffffff;
-  color: #272b3d;
+  color: #25293e;
 }

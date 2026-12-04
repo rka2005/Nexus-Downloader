@@ -25,11 +25,17 @@ const toUserFacingError = (status, detail) => {
   return detail || 'Download failed.';
 };
 
-const filenameFromHeaders = (response) => {
+const filenameFromHeaders = (response, fallback = 'download') => {
   const header = response.headers.get('content-disposition');
-  if (!header) return 'download';
+  if (!header) return fallback;
   const match = header.match(/filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i);
-  return decodeURIComponent(match?.[1] || match?.[2] || 'download');
+  const raw = match?.[1] || match?.[2];
+  if (!raw) return fallback;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
 };
 
 /* ── Download status phases ── */
@@ -42,6 +48,13 @@ const STATUS = {
   ERROR: 'error',
 };
 
+const PLATFORMS = [
+  { src: youtubeIcon, alt: 'YouTube', glow: 'hover:border-red-500/40 hover:shadow-red-500/15' },
+  { src: instagramIcon, alt: 'Instagram', glow: 'hover:border-pink-500/40 hover:shadow-pink-500/15' },
+  { src: facebookIcon, alt: 'Facebook', glow: 'hover:border-blue-500/40 hover:shadow-blue-500/15' },
+  { src: telegramIcon, alt: 'Telegram', glow: 'hover:border-sky-400/40 hover:shadow-sky-400/15' },
+];
+
 function App() {
   const [theme, setTheme] = useState(() => {
     const savedTheme = window.localStorage.getItem('ownmedia-theme');
@@ -53,26 +66,197 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // Download progress state
+  // Live telemetry state
   const [downloadStatus, setDownloadStatus] = useState(STATUS.IDLE);
   const [progress, setProgress] = useState(0);
   const [downloadedBytes, setDownloadedBytes] = useState(0);
   const [totalBytes, setTotalBytes] = useState(0);
+  const [speed, setSpeed] = useState(0);
+  const [eta, setEta] = useState(null);
+  const [streamInfo, setStreamInfo] = useState({ index: 1, total: 1 });
+  const [mediaTitle, setMediaTitle] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
   const [downloadFilename, setDownloadFilename] = useState('');
+
   const abortRef = useRef(null);
+  const eventSourceRef = useRef(null);
+  const activeJobIdRef = useRef(null);
+  const cancelledByUserRef = useRef(false);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     window.localStorage.setItem('ownmedia-theme', theme);
   }, [theme]);
 
+  useEffect(() => {
+    return () => {
+      if (eventSourceRef.current) {
+        eventSourceRef.current.close();
+      }
+      if (abortRef.current) {
+        abortRef.current.abort();
+      }
+    };
+  }, []);
+
   const formatBytes = (bytes) => {
-    if (bytes === 0) return '0 B';
+    if (!bytes || bytes <= 0) return '0 B';
     const k = 1024;
     const sizes = ['B', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    const i = Math.min(Math.floor(Math.log(bytes) / Math.log(k)), sizes.length - 1);
+    return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
   };
+
+  const formatSpeed = (bytesPerSec) => {
+    if (!bytesPerSec || bytesPerSec <= 0) return '';
+    return `${formatBytes(bytesPerSec)}/s`;
+  };
+
+  const formatEta = (seconds) => {
+    if (seconds === null || seconds === undefined || seconds < 0) return '';
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    if (mins >= 60) {
+      const hrs = Math.floor(mins / 60);
+      return `${hrs}h ${mins % 60}m`;
+    }
+    if (mins > 0) {
+      return `${mins}m ${String(secs).padStart(2, '0')}s`;
+    }
+    return `${secs}s left`;
+  };
+
+  const formatPercent = (value) => {
+    const clamped = Math.min(Math.max(Number(value) || 0, 0), 100);
+    if (clamped === 0 || clamped >= 100) return `${Math.round(clamped)}%`;
+    return `${clamped.toFixed(1)}%`;
+  };
+
+  const resetProgressState = () => {
+    setProgress(0);
+    setDownloadedBytes(0);
+    setTotalBytes(0);
+    setSpeed(0);
+    setEta(null);
+    setStreamInfo({ index: 1, total: 1 });
+    setMediaTitle('');
+    setStatusMessage('');
+    setDownloadFilename('');
+  };
+
+  const applySnapshot = (snapshot) => {
+    if (typeof snapshot.progress === 'number') {
+      setProgress(snapshot.progress);
+    }
+    if (typeof snapshot.downloadedBytes === 'number') {
+      setDownloadedBytes(snapshot.downloadedBytes);
+    }
+    if (typeof snapshot.totalBytes === 'number') {
+      setTotalBytes(snapshot.totalBytes);
+    }
+    if (typeof snapshot.speed === 'number') {
+      setSpeed(snapshot.speed);
+    }
+    setEta(snapshot.eta ?? null);
+    if (snapshot.streamIndex || snapshot.totalStreams) {
+      setStreamInfo({
+        index: snapshot.streamIndex || 1,
+        total: snapshot.totalStreams || 1,
+      });
+    }
+    if (snapshot.title) {
+      setMediaTitle(snapshot.title);
+    }
+    if (snapshot.message) {
+      setStatusMessage(snapshot.message);
+    }
+    if (snapshot.filename) {
+      setDownloadFilename(snapshot.filename);
+    }
+
+    if (snapshot.status === 'connecting') {
+      setDownloadStatus(STATUS.CONNECTING);
+    } else if (snapshot.status === 'downloading') {
+      setDownloadStatus(STATUS.DOWNLOADING);
+    } else if (snapshot.status === 'processing' || snapshot.status === 'ready') {
+      setDownloadStatus(STATUS.PROCESSING);
+    }
+  };
+
+  const trackServerProgress = (jobId) =>
+    new Promise((resolve, reject) => {
+      const source = new EventSource(`${API_BASE_URL}/download/progress/${jobId}`);
+      eventSourceRef.current = source;
+      let settled = false;
+
+      const finish = (fn, arg) => {
+        if (settled) return;
+        settled = true;
+        source.close();
+        if (eventSourceRef.current === source) {
+          eventSourceRef.current = null;
+        }
+        fn(arg);
+      };
+
+      source.onmessage = (event) => {
+        try {
+          const snapshot = JSON.parse(event.data);
+          applySnapshot(snapshot);
+
+          if (snapshot.status === 'ready') {
+            finish(resolve, snapshot);
+          } else if (snapshot.status === 'cancelled') {
+            const abortErr = new Error('Download cancelled.');
+            abortErr.name = 'AbortError';
+            finish(reject, abortErr);
+          } else if (snapshot.status === 'error') {
+            const msg = snapshot?.error?.message || snapshot?.message || 'Download failed.';
+            finish(reject, new Error(msg));
+          }
+        } catch {
+          // Ignore malformed keep-alive chunk
+        }
+      };
+
+      source.onerror = async () => {
+        if (settled) return;
+        if (cancelledByUserRef.current) {
+          const abortErr = new Error('Download cancelled.');
+          abortErr.name = 'AbortError';
+          finish(reject, abortErr);
+          return;
+        }
+
+        // Check final status once before treating SSE disconnect as failure
+        try {
+          const res = await fetch(`${API_BASE_URL}/download/status/${jobId}`);
+          if (res.ok) {
+            const snapshot = await res.json();
+            applySnapshot(snapshot);
+            if (snapshot.status === 'ready') {
+              finish(resolve, snapshot);
+              return;
+            }
+            if (snapshot.status === 'error') {
+              const msg = snapshot?.error?.message || snapshot?.message || 'Download failed.';
+              finish(reject, new Error(msg));
+              return;
+            }
+            if (snapshot.status === 'cancelled') {
+              const abortErr = new Error('Download cancelled.');
+              abortErr.name = 'AbortError';
+              finish(reject, abortErr);
+              return;
+            }
+          }
+        } catch {
+          // Fall through to connection error
+        }
+
+        finish(reject, new Error('Lost live progress connection to the backend.'));
+      };
+    });
 
   const handleFetchMedia = async (e) => {
     e.preventDefault();
@@ -86,20 +270,18 @@ function App() {
       return;
     }
 
-    // Reset
     setLoading(true);
     setError('');
-    setProgress(0);
-    setDownloadedBytes(0);
-    setTotalBytes(0);
-    setDownloadFilename('');
+    resetProgressState();
     setDownloadStatus(STATUS.CONNECTING);
+    setStatusMessage('Initializing download engine...');
+    cancelledByUserRef.current = false;
 
     const controller = new AbortController();
     abortRef.current = controller;
 
     try {
-      const response = await fetch(`${API_BASE_URL}/download`, {
+      const startResponse = await fetch(`${API_BASE_URL}/download/start`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -110,58 +292,74 @@ function App() {
         signal: controller.signal,
       });
 
-      const contentType = response.headers.get('content-type') || '';
-
-      if (contentType.includes('application/json')) {
-        const payload = await response.json();
-        const errorMessage = payload?.error?.message || payload?.detail || 'Download failed.';
-        throw new Error(errorMessage);
-      }
-
-      if (!response.ok) {
-        let detail = 'Download failed.';
+      if (!startResponse.ok) {
+        let detail = 'Failed to start download.';
         try {
-          detail = await response.text();
+          const errPayload = await startResponse.json();
+          detail = errPayload?.detail || errPayload?.error?.message || detail;
         } catch {
-          // keep default fallback
+          // keep fallback
         }
-        throw new Error(toUserFacingError(response.status, detail));
+        throw new Error(toUserFacingError(startResponse.status, detail));
       }
 
-      // Stream the response to track progress
-      const contentLength = response.headers.get('content-length');
-      const total = contentLength ? parseInt(contentLength, 10) : 0;
-      setTotalBytes(total);
-      setDownloadStatus(STATUS.DOWNLOADING);
+      const startPayload = await startResponse.json();
+      const jobId = startPayload?.jobId;
+      if (!jobId) {
+        throw new Error('Server did not return a download job ID.');
+      }
+      activeJobIdRef.current = jobId;
 
-      const reader = response.body.getReader();
+      // Stream real-time yt-dlp download & ffmpeg processing progress
+      const readySnapshot = await trackServerProgress(jobId);
+
+      // Download completed file from backend to browser
+      setDownloadStatus(STATUS.PROCESSING);
+      setStatusMessage('Transferring file to your device...');
+      setSpeed(0);
+      setEta(null);
+
+      const fileResponse = await fetch(`${API_BASE_URL}/download/file/${jobId}`, {
+        method: 'GET',
+        signal: controller.signal,
+      });
+
+      if (!fileResponse.ok) {
+        let detail = 'Unable to retrieve the processed file.';
+        try {
+          detail = await fileResponse.text();
+        } catch {
+          // keep default
+        }
+        throw new Error(toUserFacingError(fileResponse.status, detail));
+      }
+
+      const contentLength = fileResponse.headers.get('content-length');
+      const transferTotal = contentLength ? parseInt(contentLength, 10) : 0;
+
+      const reader = fileResponse.body.getReader();
       const chunks = [];
       let received = 0;
 
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
-
         chunks.push(value);
         received += value.length;
-        setDownloadedBytes(received);
-
-        if (total > 0) {
-          setProgress(Math.min(Math.round((received / total) * 100), 100));
-        } else {
-          // Indeterminate progress — pulse between 20-80
-          setProgress((prev) => (prev >= 80 ? 20 : prev + 2));
+        if (transferTotal > 0) {
+          const transferPct = 95 + (received / transferTotal) * 5;
+          setProgress((prev) => Math.max(prev, Math.min(transferPct, 99.9)));
         }
       }
 
-      setDownloadStatus(STATUS.PROCESSING);
       setProgress(100);
-
-      // Build the blob and trigger download
       const blob = new Blob(chunks);
       const downloadUrl = window.URL.createObjectURL(blob);
-      const filename = filenameFromHeaders(response);
+      const filename = filenameFromHeaders(fileResponse, readySnapshot?.filename || 'download');
       setDownloadFilename(filename);
+      setTotalBytes(blob.size);
+      setDownloadedBytes(blob.size);
+      setStatusMessage(filename);
 
       const link = document.createElement('a');
       link.href = downloadUrl;
@@ -174,8 +372,9 @@ function App() {
 
       setDownloadStatus(STATUS.DONE);
     } catch (requestError) {
-      if (requestError.name === 'AbortError') {
+      if (requestError.name === 'AbortError' || cancelledByUserRef.current) {
         setDownloadStatus(STATUS.IDLE);
+        resetProgressState();
       } else {
         setError(requestError.message || 'Unable to reach the backend.');
         setDownloadStatus(STATUS.ERROR);
@@ -183,58 +382,132 @@ function App() {
     } finally {
       setLoading(false);
       abortRef.current = null;
+      activeJobIdRef.current = null;
+      if (eventSourceRef.current) {
+        eventSourceRef.current.close();
+        eventSourceRef.current = null;
+      }
     }
   };
 
   const handleCancel = () => {
+    cancelledByUserRef.current = true;
+    const jobId = activeJobIdRef.current;
+
+    if (eventSourceRef.current) {
+      eventSourceRef.current.close();
+      eventSourceRef.current = null;
+    }
     if (abortRef.current) {
       abortRef.current.abort();
     }
+    if (jobId && API_BASE_URL) {
+      fetch(`${API_BASE_URL}/download/cancel/${jobId}`, {
+        method: 'POST',
+        keepalive: true,
+      }).catch(() => {});
+    }
+  };
+
+  const handleReset = () => {
+    setUrl('');
+    setError('');
+    setDownloadStatus(STATUS.IDLE);
+    resetProgressState();
   };
 
   /* ── Status card content helper ── */
   const getStatusDisplay = () => {
     switch (downloadStatus) {
       case STATUS.CONNECTING:
-        return { icon: '🔗', label: 'Connecting', text: 'Reaching the server...', color: 'text-amber-400' };
+        return {
+          icon: '🔗',
+          label: 'Connecting',
+          text: statusMessage || 'Reaching the server...',
+          color: 'text-amber-400',
+          badgeBg: 'bg-amber-400/10 border-amber-400/25 text-amber-300',
+        };
       case STATUS.DOWNLOADING:
-        return { icon: '⬇️', label: 'Downloading', text: totalBytes > 0 ? `${formatBytes(downloadedBytes)} / ${formatBytes(totalBytes)}` : `${formatBytes(downloadedBytes)} downloaded`, color: 'text-accent-cyan' };
+        return {
+          icon: '⬇️',
+          label: 'Downloading',
+          text: statusMessage || 'Fetching media stream...',
+          color: 'text-accent-cyan',
+          badgeBg: 'bg-accent-cyan/10 border-accent-cyan/25 text-accent-cyan',
+        };
       case STATUS.PROCESSING:
-        return { icon: '⚙️', label: 'Processing', text: 'Preparing your file...', color: 'text-accent-fuchsia' };
+        return {
+          icon: '⚙️',
+          label: 'Processing',
+          text: statusMessage || 'Preparing your file...',
+          color: 'text-accent-fuchsia',
+          badgeBg: 'bg-accent-fuchsia/10 border-accent-fuchsia/25 text-accent-fuchsia',
+        };
       case STATUS.DONE:
-        return { icon: '✅', label: 'Complete', text: downloadFilename || 'File saved successfully!', color: 'text-accent-emerald' };
+        return {
+          icon: '✅',
+          label: 'Complete',
+          text: downloadFilename || 'File saved successfully!',
+          color: 'text-accent-emerald',
+          badgeBg: 'bg-accent-emerald/10 border-accent-emerald/25 text-accent-emerald',
+        };
       case STATUS.ERROR:
-        return { icon: '❌', label: 'Failed', text: 'Something went wrong.', color: 'text-red-400' };
+        return {
+          icon: '❌',
+          label: 'Failed',
+          text: 'Download could not be completed.',
+          color: 'text-red-400',
+          badgeBg: 'bg-red-500/10 border-red-500/25 text-red-400',
+        };
       default:
-        return { icon: '💡', label: 'Ready', text: 'Paste a link and hit download.', color: 'text-slate-400' };
+        return {
+          icon: '💡',
+          label: 'Ready',
+          text: 'Paste a link and hit download.',
+          color: 'text-slate-400',
+          badgeBg: 'bg-glass-white-8 border-glass-white-12 text-slate-300',
+        };
     }
   };
 
   const status = getStatusDisplay();
+  const formattedSpeed = formatSpeed(speed);
+  const formattedEta = formatEta(eta);
 
   return (
     <div className="relative min-h-screen flex items-center justify-center overflow-hidden px-3 py-8 sm:px-6 sm:py-12 lg:px-8">
-      {/* ── Ambient background blobs ── */}
+      {/* ── Ambient background mesh & glowing orbs ── */}
+      <div className="pointer-events-none fixed inset-0 -z-10 bg-grid-mesh" />
       <div className="pointer-events-none fixed inset-0 -z-10">
-        <div className="absolute -top-40 -left-40 h-[400px] w-[400px] sm:h-[600px] sm:w-[600px] rounded-full bg-accent-violet/20 blur-[100px] sm:blur-[140px] animate-glow-pulse" />
-        <div className="absolute -bottom-32 -right-32 h-[350px] w-[350px] sm:h-[500px] sm:w-[500px] rounded-full bg-accent-fuchsia/20 blur-[90px] sm:blur-[120px] animate-glow-pulse [animation-delay:2s]" />
-        <div className="absolute top-1/2 left-1/2 h-[300px] w-[300px] sm:h-[400px] sm:w-[400px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent-cyan/10 blur-[80px] sm:blur-[100px] animate-glow-pulse [animation-delay:3s]" />
+        <div className="absolute -top-44 -left-44 h-[420px] w-[420px] sm:h-[620px] sm:w-[620px] rounded-full bg-accent-violet/20 blur-[110px] sm:blur-[150px] animate-glow-pulse" />
+        <div className="absolute -bottom-36 -right-36 h-[360px] w-[360px] sm:h-[540px] sm:w-[540px] rounded-full bg-accent-fuchsia/20 blur-[100px] sm:blur-[130px] animate-glow-pulse [animation-delay:2s]" />
+        <div className="absolute top-1/2 left-1/2 h-[320px] w-[320px] sm:h-[440px] sm:w-[440px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent-cyan/10 blur-[90px] sm:blur-[110px] animate-glow-pulse [animation-delay:3.5s]" />
       </div>
 
       {/* ── Main card ── */}
-      <div className="relative w-full max-w-[860px] rounded-2xl sm:rounded-3xl border border-glass-white-12 bg-glass-white-5 p-5 sm:p-8 md:p-12 backdrop-blur-2xl shadow-[0_20px_80px_-20px_rgba(124,58,237,0.25)] animate-slide-up">
+      <div className="relative w-full max-w-[860px] rounded-2xl sm:rounded-3xl border border-glass-white-12 bg-glass-white-5 p-5 sm:p-8 md:p-11 backdrop-blur-2xl shadow-[0_24px_90px_-20px_rgba(124,58,237,0.3)] animate-slide-up">
 
         {/* Decorative top glow line */}
-        <div className="absolute inset-x-0 -top-px mx-auto h-px w-3/4 bg-gradient-to-r from-transparent via-accent-violet/60 to-transparent" />
+        <div className="absolute inset-x-0 -top-px mx-auto h-px w-3/4 bg-gradient-to-r from-transparent via-accent-fuchsia/70 to-transparent" />
 
-        {/* ── Header ── */}
-        <header className="relative text-center mb-8 sm:mb-10 px-1">
+        {/* ── Top utility bar ── */}
+        <div className="flex items-center justify-between gap-3 mb-6">
+          <div className="inline-flex items-center gap-2 rounded-full border border-glass-white-12 bg-dark-800/60 px-3 py-1.5 backdrop-blur-md">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-emerald opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-accent-emerald" />
+            </span>
+            <span className="text-[11px] font-semibold tracking-wide text-slate-300">
+              OwnMedia Studio
+            </span>
+          </div>
+
           <button
             type="button"
             aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
             title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-            onClick={() => setTheme((currentTheme) => currentTheme === 'dark' ? 'light' : 'dark')}
-            className="absolute right-0 top-0 z-10 flex h-10 w-10 items-center justify-center rounded-xl border border-glass-white-12 bg-glass-white-5 text-slate-400 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent-violet/40 hover:text-accent-violet focus:outline-none focus:ring-2 focus:ring-accent-violet/30 cursor-pointer"
+            onClick={() => setTheme((currentTheme) => (currentTheme === 'dark' ? 'light' : 'dark'))}
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-glass-white-12 bg-dark-800/60 text-slate-400 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent-violet/40 hover:text-accent-violet focus:outline-none focus:ring-2 focus:ring-accent-violet/30 cursor-pointer"
           >
             {theme === 'dark' ? (
               <svg aria-hidden="true" className="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="4" /><path strokeLinecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>
@@ -242,35 +515,34 @@ function App() {
               <svg aria-hidden="true" className="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" /></svg>
             )}
           </button>
-          <h1 className="text-[clamp(1.65rem,9.5vw,3.75rem)] font-extrabold tracking-tight bg-gradient-to-r from-accent-violet via-accent-fuchsia to-accent-pink bg-clip-text text-transparent leading-[1.08] mb-2 sm:mb-3 drop-shadow-lg break-words [overflow-wrap:anywhere]">
+        </div>
+
+        {/* ── Header ── */}
+        <header className="relative text-center mb-7 sm:mb-9 px-1">
+          <h1 className="text-[clamp(1.85rem,8.5vw,3.65rem)] font-extrabold tracking-tight bg-gradient-to-r from-accent-violet via-accent-fuchsia to-accent-pink bg-clip-text text-transparent leading-[1.08] mb-2.5 sm:mb-3 drop-shadow-lg break-words [overflow-wrap:anywhere]">
             Media Downloader
           </h1>
           <p className="text-sm sm:text-base md:text-lg text-slate-400 font-light max-w-lg mx-auto leading-relaxed">
-            Grab video &amp; audio from your favourite platforms — fast, free, and effortless.
+            Grab crisp video &amp; studio-grade audio from your favourite platforms with live progress tracking.
           </p>
         </header>
 
         {/* ── Supported platforms ── */}
-        <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5 md:gap-7 mb-8 sm:mb-10 pb-5 sm:pb-6 border-b border-dashed border-glass-white-12">
-          {[
-            { src: youtubeIcon, alt: 'YouTube' },
-            { src: instagramIcon, alt: 'Instagram' },
-            { src: facebookIcon, alt: 'Facebook' },
-            { src: telegramIcon, alt: 'Telegram' },
-          ].map(({ src, alt }) => (
-            <img
+        <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 mb-8 pb-6 border-b border-dashed border-glass-white-12">
+          {PLATFORMS.map(({ src, alt, glow }) => (
+            <div
               key={alt}
-              src={src}
-              alt={alt}
-              title={alt}
-              className="w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 drop-shadow-[0_2px_8px_rgba(0,0,0,0.4)] transition-all duration-300 ease-out hover:-translate-y-2 hover:scale-110 hover:drop-shadow-[0_6px_20px_rgba(217,70,239,0.45)] cursor-pointer"
-            />
+              className={`flex items-center gap-2 rounded-full border border-glass-white-12 bg-dark-800/50 px-3 py-1.5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg ${glow}`}
+            >
+              <img src={src} alt={alt} className="w-4 h-4 sm:w-5 sm:h-5" />
+              <span className="text-xs font-medium text-slate-300">{alt}</span>
+            </div>
           ))}
-          <span className="text-xs sm:text-sm text-slate-500 font-medium">&amp; more</span>
+          <span className="text-xs text-slate-500 font-medium px-1.5">&amp; 1,000+ more</span>
         </div>
 
         {/* ── Form ── */}
-        <main className="mb-6 sm:mb-8">
+        <main className="space-y-6">
           <DownloaderForm
             url={url}
             setUrl={setUrl}
@@ -283,59 +555,126 @@ function App() {
             error={error}
           />
 
-          {/* ── Download Progress Card ── */}
+          {/* ── Real-Time Download Progress Card ── */}
           {downloadStatus !== STATUS.IDLE && (
-            <div className="mt-6 sm:mt-8 rounded-2xl border border-glass-white-8 bg-glass-white-5 backdrop-blur-xl overflow-hidden animate-fade-in">
-              {/* Progress bar */}
-              <div className="h-1 w-full bg-dark-800/50">
+            <div className="rounded-2xl border border-glass-white-12 bg-dark-800/70 backdrop-blur-xl overflow-hidden shadow-xl shadow-black/20 animate-fade-in">
+              {/* Top progress bar */}
+              <div className="h-2 w-full bg-dark-900/80 overflow-hidden">
                 <div
-                  className={`h-full transition-all duration-500 ease-out rounded-r-full ${
+                  className={`h-full transition-all duration-300 ease-out rounded-r-full ${
                     downloadStatus === STATUS.ERROR
                       ? 'bg-red-500'
                       : downloadStatus === STATUS.DONE
-                      ? 'bg-accent-emerald'
-                      : 'bg-gradient-to-r from-accent-violet via-accent-fuchsia to-accent-pink'
-                  } ${downloadStatus === STATUS.CONNECTING ? 'animate-shimmer bg-[length:200%_100%]' : ''}`}
-                  style={{ width: downloadStatus === STATUS.CONNECTING ? '100%' : `${progress}%` }}
+                      ? 'bg-gradient-to-r from-accent-emerald to-teal-400'
+                      : downloadStatus === STATUS.CONNECTING
+                      ? 'bg-gradient-to-r from-accent-violet via-accent-fuchsia to-accent-cyan bg-[length:200%_100%] animate-shimmer'
+                      : 'progress-sheen bg-gradient-to-r from-accent-violet via-accent-fuchsia to-accent-cyan shadow-[0_0_16px_rgba(217,70,239,0.65)]'
+                  }`}
+                  style={{
+                    width:
+                      downloadStatus === STATUS.CONNECTING
+                        ? '100%'
+                        : `${Math.max(progress, downloadStatus === STATUS.DOWNLOADING ? 2 : 0)}%`,
+                  }}
                 />
               </div>
 
-              <div className="p-4 sm:p-5">
-                {/* Status row */}
-                <div className="flex items-center justify-between gap-3 mb-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="text-xl sm:text-2xl shrink-0">{status.icon}</span>
+              <div className="p-4 sm:p-6 space-y-4">
+                {/* Status + Live Percentage Header */}
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-start gap-3.5 min-w-0">
+                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${status.badgeBg} text-lg`}>
+                      {status.icon}
+                    </div>
                     <div className="min-w-0">
-                      <p className={`text-sm sm:text-base font-semibold ${status.color}`}>{status.label}</p>
-                      <p className="text-xs sm:text-sm text-slate-500 truncate">{status.text}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className={`text-sm sm:text-base font-bold ${status.color}`}>{status.label}</p>
+                        {streamInfo.total > 1 && downloadStatus === STATUS.DOWNLOADING && (
+                          <span className="rounded-md border border-glass-white-12 bg-glass-white-5 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+                            Stream {streamInfo.index}/{streamInfo.total}
+                          </span>
+                        )}
+                        <span className="rounded-md border border-glass-white-12 bg-glass-white-5 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          {mediaType} · {formatChoice.toUpperCase()}
+                        </span>
+                      </div>
+                      {mediaTitle && (
+                        <p className="text-xs sm:text-sm font-medium text-slate-200 truncate mt-0.5" title={mediaTitle}>
+                          {mediaTitle}
+                        </p>
+                      )}
+                      <p className="text-xs text-slate-400 truncate mt-0.5">{status.text}</p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    {/* Percentage badge */}
-                    {(downloadStatus === STATUS.DOWNLOADING || downloadStatus === STATUS.DONE) && totalBytes > 0 && (
-                      <span className={`text-xs sm:text-sm font-bold tabular-nums ${status.color}`}>
-                        {progress}%
-                      </span>
+                  {/* Right controls: Big real-time % + Cancel / New */}
+                  <div className="flex items-center gap-3 shrink-0">
+                    {downloadStatus !== STATUS.ERROR && (
+                      <div className="text-right">
+                        <span
+                          data-testid="live-progress-percent"
+                          className={`text-xl sm:text-2xl font-extrabold tabular-nums tracking-tight ${
+                            downloadStatus === STATUS.DONE
+                              ? 'text-accent-emerald'
+                              : 'bg-gradient-to-r from-accent-cyan via-accent-fuchsia to-accent-pink bg-clip-text text-transparent'
+                          }`}
+                        >
+                          {formatPercent(progress)}
+                        </span>
+                      </div>
                     )}
 
-                    {/* Cancel button */}
                     {loading && (
                       <button
+                        type="button"
                         onClick={handleCancel}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-red-400 bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 transition-colors cursor-pointer"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-red-400 bg-red-500/10 border border-red-500/25 hover:bg-red-500/20 transition-colors cursor-pointer"
                       >
-                        <svg className="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <svg className="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                         </svg>
                         Cancel
                       </button>
                     )}
+
+                    {!loading && downloadStatus === STATUS.DONE && (
+                      <button
+                        type="button"
+                        onClick={handleReset}
+                        className="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-300 bg-glass-white-8 border border-glass-white-12 hover:bg-glass-white-12 transition-colors cursor-pointer"
+                      >
+                        New
+                      </button>
+                    )}
                   </div>
                 </div>
 
+                {/* Live Telemetry Chips */}
+                {(totalBytes > 0 || downloadedBytes > 0 || formattedSpeed || formattedEta) && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    {(downloadedBytes > 0 || totalBytes > 0) && (
+                      <span className="inline-flex items-center gap-1.5 rounded-lg border border-glass-white-8 bg-glass-white-5 px-2.5 py-1 text-xs font-medium text-slate-300 tabular-nums">
+                        <span className="text-slate-500">Size:</span>
+                        {totalBytes > 0
+                          ? `${formatBytes(downloadedBytes)} / ${formatBytes(totalBytes)}`
+                          : formatBytes(downloadedBytes)}
+                      </span>
+                    )}
+                    {formattedSpeed && downloadStatus === STATUS.DOWNLOADING && (
+                      <span className="inline-flex items-center gap-1.5 rounded-lg border border-accent-cyan/20 bg-accent-cyan/8 px-2.5 py-1 text-xs font-medium text-accent-cyan tabular-nums">
+                        <span>⚡ {formattedSpeed}</span>
+                      </span>
+                    )}
+                    {formattedEta && downloadStatus === STATUS.DOWNLOADING && (
+                      <span className="inline-flex items-center gap-1.5 rounded-lg border border-glass-white-8 bg-glass-white-5 px-2.5 py-1 text-xs font-medium text-slate-300 tabular-nums">
+                        <span>⏱ {formattedEta}</span>
+                      </span>
+                    )}
+                  </div>
+                )}
+
                 {/* Step indicators */}
-                <div className="flex items-center gap-1 sm:gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2 pt-1">
                   {[
                     { key: STATUS.CONNECTING, label: 'Connect' },
                     { key: STATUS.DOWNLOADING, label: 'Download' },
@@ -346,29 +685,45 @@ function App() {
                     const currentIdx = steps.indexOf(downloadStatus);
                     const stepIdx = steps.indexOf(step.key);
                     const isActive = stepIdx === currentIdx;
-                    const isComplete = stepIdx < currentIdx;
+                    const isComplete = stepIdx < currentIdx || downloadStatus === STATUS.DONE;
                     const isError = downloadStatus === STATUS.ERROR;
 
                     return (
                       <React.Fragment key={step.key}>
                         {idx > 0 && (
-                          <div className={`flex-1 h-px ${isComplete ? 'bg-accent-emerald/50' : isError ? 'bg-red-500/30' : 'bg-glass-white-12'}`} />
+                          <div
+                            className={`flex-1 h-0.5 rounded-full transition-colors duration-300 ${
+                              isComplete
+                                ? 'bg-accent-emerald/60'
+                                : isError
+                                ? 'bg-red-500/30'
+                                : 'bg-glass-white-12'
+                            }`}
+                          />
                         )}
                         <div className="flex flex-col items-center gap-1">
                           <div
-                            className={`w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center text-[9px] sm:text-[10px] font-bold transition-all duration-300 ${
+                            className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold transition-all duration-300 ${
                               isComplete
-                                ? 'bg-accent-emerald/20 text-accent-emerald border border-accent-emerald/30'
+                                ? 'bg-accent-emerald/20 text-accent-emerald border border-accent-emerald/40'
                                 : isActive && !isError
-                                ? 'bg-accent-violet/20 text-accent-violet border border-accent-violet/40 animate-pulse'
+                                ? 'bg-accent-fuchsia/20 text-accent-fuchsia border border-accent-fuchsia/50 animate-pulse shadow-[0_0_12px_rgba(217,70,239,0.45)]'
                                 : isError && isActive
                                 ? 'bg-red-500/20 text-red-400 border border-red-500/30'
-                                : 'bg-dark-800/50 text-slate-600 border border-glass-white-8'
+                                : 'bg-dark-900/60 text-slate-500 border border-glass-white-8'
                             }`}
                           >
                             {isComplete ? '✓' : idx + 1}
                           </div>
-                          <span className={`text-[9px] sm:text-[10px] font-medium hidden sm:block ${isActive ? status.color : isComplete ? 'text-accent-emerald/70' : 'text-slate-600'}`}>
+                          <span
+                            className={`text-[10px] font-medium hidden sm:block ${
+                              isComplete
+                                ? 'text-accent-emerald/85'
+                                : isActive
+                                ? status.color
+                                : 'text-slate-500'
+                            }`}
+                          >
                             {step.label}
                           </span>
                         </div>
@@ -380,31 +735,33 @@ function App() {
             </div>
           )}
 
-          {/* ── Status card (when idle) ── */}
+          {/* ── Idle Target Summary Card ── */}
           {downloadStatus === STATUS.IDLE && (
-            <div className="mt-6 sm:mt-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 rounded-2xl border border-glass-white-8 bg-glass-white-5 backdrop-blur-xl p-4 sm:p-5 md:p-6 animate-fade-in">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-2xl border border-glass-white-8 bg-dark-800/50 backdrop-blur-xl p-4 sm:p-5 animate-fade-in">
               <div className="space-y-1">
                 <h2 className="text-sm sm:text-base font-semibold text-slate-200 flex items-center gap-2">
                   <span className="inline-block w-2 h-2 rounded-full bg-accent-emerald animate-pulse" />
-                  Backend Status
+                  Ready for Download
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">Paste a supported link, choose a format, and start the download.</p>
+                <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+                  Paste any supported link above to see live speed, ETA, and real-time progress.
+                </p>
               </div>
 
-              <div className="flex items-center gap-3 rounded-xl border border-glass-white-12 bg-dark-800/60 px-3 sm:px-4 py-2.5 sm:py-3 min-w-[120px] sm:min-w-[130px]">
+              <div className="flex items-center gap-3 rounded-xl border border-glass-white-12 bg-dark-900/70 px-4 py-2.5 min-w-[140px] self-stretch sm:self-auto justify-between sm:justify-start">
                 <div className="flex flex-col items-start gap-0.5">
-                  <span className="text-[10px] sm:text-[11px] font-medium uppercase tracking-widest text-slate-500">
-                    {mediaType === 'audio' ? 'Audio' : 'Video'}
+                  <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+                    {mediaType === 'audio' ? 'Audio Output' : 'Video Output'}
                   </span>
                   <strong className="text-xs sm:text-sm font-bold text-slate-200 tracking-wide">
                     {formatChoice.toUpperCase()}
                   </strong>
                 </div>
-                <div className={`ml-auto w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center ${mediaType === 'audio' ? 'bg-accent-cyan/15 text-accent-cyan' : 'bg-accent-violet/15 text-accent-violet'}`}>
+                <div className={`ml-auto w-8 h-8 rounded-lg flex items-center justify-center ${mediaType === 'audio' ? 'bg-accent-cyan/15 text-accent-cyan' : 'bg-accent-violet/15 text-accent-violet'}`}>
                   {mediaType === 'audio' ? (
-                    <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z" /></svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z" /></svg>
                   ) : (
-                    <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                   )}
                 </div>
               </div>
@@ -413,11 +770,11 @@ function App() {
         </main>
 
         {/* Decorative bottom glow line */}
-        <div className="absolute inset-x-0 -bottom-px mx-auto h-px w-1/2 bg-gradient-to-r from-transparent via-accent-fuchsia/40 to-transparent" />
+        <div className="absolute inset-x-0 -bottom-px mx-auto h-px w-1/2 bg-gradient-to-r from-transparent via-accent-fuchsia/45 to-transparent" />
 
         {/* ── Footer ── */}
-        <footer className="mt-8 sm:mt-10 text-center">
-          <p className="text-[10px] sm:text-xs text-slate-600 font-light">&copy; 2026 OwnMedia. All Rights Reserved.</p>
+        <footer className="mt-7 sm:mt-9 text-center">
+          <p className="text-[11px] text-slate-500 font-normal">&copy; 2026 OwnMedia. All Rights Reserved.</p>
         </footer>
       </div>
     </div>
