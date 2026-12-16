@@ -96,7 +96,7 @@ const DownloaderForm = ({
                 aria-checked={active}
                 disabled={loading}
                 onClick={() => handleMediaTypeChange(option.value)}
-                className={`flex items-center justify-center gap-2 px-5 sm:px-7 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-250 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                className={`media-type-option flex items-center justify-center gap-2 px-5 sm:px-7 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-250 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                   active
                     ? 'btn-primary-gradient bg-gradient-to-r from-accent-violet to-accent-fuchsia text-white shadow-lg shadow-accent-violet/25'
                     : 'text-slate-400 hover:text-slate-200'
@@ -137,7 +137,7 @@ const DownloaderForm = ({
                 aria-checked={active}
                 disabled={loading}
                 onClick={() => setFormatChoice(option.value)}
-                className={`group/pill relative flex flex-col items-center justify-center rounded-xl border px-2.5 py-2 transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                className={`format-option group/pill relative flex flex-col items-center justify-center rounded-xl border px-2.5 py-2 transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                   active
                     ? 'border-accent-fuchsia/60 bg-accent-violet/15 shadow-[0_0_20px_-6px_rgba(217,70,239,0.5)]'
                     : 'border-glass-white-12 bg-dark-800/60 hover:border-glass-white-20 hover:bg-dark-800/90'
@@ -159,9 +159,8 @@ const DownloaderForm = ({
         </div>
       </div>
 
-      {/* ── URL input with glowing border ── */}
       <div className="group relative max-w-xl mx-auto">
-        <div className="absolute -inset-0.5 rounded-2xl bg-gradient-to-r from-accent-violet via-accent-fuchsia to-accent-pink opacity-0 blur-md transition-opacity duration-500 group-hover:opacity-35 group-focus-within:opacity-65" />
+        <div className="url-glow absolute -inset-0.5 rounded-2xl bg-gradient-to-r from-accent-violet via-accent-fuchsia to-accent-pink opacity-0 blur-md transition-opacity duration-500 group-hover:opacity-35 group-focus-within:opacity-65" />
 
         <div className="relative flex items-center rounded-2xl border border-glass-white-12 bg-dark-900/90 backdrop-blur-md overflow-hidden transition-all duration-300 group-focus-within:border-accent-violet/50 shadow-lg shadow-black/20">
           <div className="flex items-center justify-center pl-4 pr-1 shrink-0">
@@ -209,7 +208,7 @@ const DownloaderForm = ({
             id="submit-button"
             type="submit"
             disabled={loading}
-            className="btn-primary-gradient relative m-1.5 flex items-center justify-center gap-2 h-11 px-3.5 sm:px-5 rounded-xl bg-gradient-to-r from-accent-violet via-accent-fuchsia to-accent-pink text-white text-sm font-semibold shadow-lg shadow-accent-violet/25 transition-all duration-300 hover:brightness-110 hover:scale-[1.02] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 cursor-pointer shrink-0"
+            className="download-submit btn-primary-gradient relative m-1.5 flex items-center justify-center gap-2 h-11 px-3.5 sm:px-5 rounded-xl bg-gradient-to-r from-accent-violet via-accent-fuchsia to-accent-pink text-white text-sm font-semibold shadow-lg shadow-accent-violet/25 transition-all duration-300 hover:brightness-110 hover:scale-[1.02] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 cursor-pointer shrink-0"
           >
             {loading ? (
               <div className="w-5 h-5 rounded-full border-2 border-white/30 border-t-white animate-spin" />

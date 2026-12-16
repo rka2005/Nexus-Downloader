@@ -146,7 +146,7 @@ function App() {
 
   const applySnapshot = (snapshot) => {
     if (typeof snapshot.progress === 'number') {
-      setProgress(snapshot.progress);
+      setProgress(snapshot.status === 'ready' ? Math.min(snapshot.progress, 95) : snapshot.progress);
     }
     if (typeof snapshot.downloadedBytes === 'number') {
       setDownloadedBytes(snapshot.downloadedBytes);
@@ -476,27 +476,20 @@ function App() {
 
   return (
     <div className="relative min-h-screen flex items-center justify-center overflow-hidden px-3 py-8 sm:px-6 sm:py-12 lg:px-8">
-      {/* ── Ambient background mesh & glowing orbs ── */}
       <div className="pointer-events-none fixed inset-0 -z-10 bg-grid-mesh" />
-      <div className="pointer-events-none fixed inset-0 -z-10">
+      <div className="ambient-orbs pointer-events-none fixed inset-0 -z-10">
         <div className="absolute -top-44 -left-44 h-[420px] w-[420px] sm:h-[620px] sm:w-[620px] rounded-full bg-accent-violet/20 blur-[110px] sm:blur-[150px] animate-glow-pulse" />
         <div className="absolute -bottom-36 -right-36 h-[360px] w-[360px] sm:h-[540px] sm:w-[540px] rounded-full bg-accent-fuchsia/20 blur-[100px] sm:blur-[130px] animate-glow-pulse [animation-delay:2s]" />
         <div className="absolute top-1/2 left-1/2 h-[320px] w-[320px] sm:h-[440px] sm:w-[440px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent-cyan/10 blur-[90px] sm:blur-[110px] animate-glow-pulse [animation-delay:3.5s]" />
       </div>
 
-      {/* ── Main card ── */}
-      <div className="relative w-full max-w-[860px] rounded-2xl sm:rounded-3xl border border-glass-white-12 bg-glass-white-5 p-5 sm:p-8 md:p-11 backdrop-blur-2xl shadow-[0_24px_90px_-20px_rgba(124,58,237,0.3)] animate-slide-up">
-
-        {/* Decorative top glow line */}
-        <div className="absolute inset-x-0 -top-px mx-auto h-px w-3/4 bg-gradient-to-r from-transparent via-accent-fuchsia/70 to-transparent" />
+      <div className="main-card relative w-full max-w-[860px] rounded-2xl sm:rounded-3xl border border-glass-white-12 bg-glass-white-5 p-5 sm:p-8 md:p-11 shadow-[0_24px_90px_-20px_rgba(124,58,237,0.3)] backdrop-blur-2xl animate-slide-up">
+        <div className="main-top-line absolute inset-x-0 -top-px mx-auto h-px w-3/4 bg-gradient-to-r from-transparent via-accent-fuchsia/70 to-transparent" />
 
         {/* ── Top utility bar ── */}
         <div className="flex items-center justify-between gap-3 mb-6">
           <div className="inline-flex items-center gap-2 rounded-full border border-glass-white-12 bg-dark-800/60 px-3 py-1.5 backdrop-blur-md">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-emerald opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-accent-emerald" />
-            </span>
+            <span className="inline-flex h-2 w-2 rounded-full bg-accent-emerald" />
             <span className="text-[11px] font-semibold tracking-wide text-slate-300">
               OwnMedia Studio
             </span>
@@ -519,8 +512,12 @@ function App() {
 
         {/* ── Header ── */}
         <header className="relative text-center mb-7 sm:mb-9 px-1">
-          <h1 className="text-[clamp(1.85rem,8.5vw,3.65rem)] font-extrabold tracking-tight bg-gradient-to-r from-accent-violet via-accent-fuchsia to-accent-pink bg-clip-text text-transparent leading-[1.08] mb-2.5 sm:mb-3 drop-shadow-lg break-words [overflow-wrap:anywhere]">
-            Media Downloader
+          <h1 className={`theme-title text-[clamp(1.85rem,8.5vw,3.65rem)] font-extrabold tracking-tight leading-[1.08] mb-2.5 sm:mb-3 drop-shadow-lg break-words [overflow-wrap:anywhere] ${
+            theme === 'dark'
+              ? 'text-slate-100'
+              : 'bg-gradient-to-r from-accent-violet via-accent-fuchsia to-accent-pink bg-clip-text text-transparent'
+          }`}>
+            {theme === 'dark' ? <><span>Media</span> Downloader</> : 'Media Downloader'}
           </h1>
           <p className="text-sm sm:text-base md:text-lg text-slate-400 font-light max-w-lg mx-auto leading-relaxed">
             Grab crisp video &amp; studio-grade audio from your favourite platforms with live progress tracking.
@@ -532,7 +529,11 @@ function App() {
           {PLATFORMS.map(({ src, alt, glow }) => (
             <div
               key={alt}
-              className={`flex items-center gap-2 rounded-full border border-glass-white-12 bg-dark-800/50 px-3 py-1.5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg ${glow}`}
+              className={`flex items-center gap-2 rounded-full border border-glass-white-12 bg-dark-800/50 px-3 py-1.5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg ${
+                theme === 'dark'
+                  ? 'hover:border-accent-violet/40 hover:shadow-accent-violet/10'
+                  : glow
+              }`}
             >
               <img src={src} alt={alt} className="w-4 h-4 sm:w-5 sm:h-5" />
               <span className="text-xs font-medium text-slate-300">{alt}</span>
@@ -557,17 +558,25 @@ function App() {
 
           {/* ── Real-Time Download Progress Card ── */}
           {downloadStatus !== STATUS.IDLE && (
-            <div className="rounded-2xl border border-glass-white-12 bg-dark-800/70 backdrop-blur-xl overflow-hidden shadow-xl shadow-black/20 animate-fade-in">
+            <div className="progress-card rounded-2xl border border-glass-white-12 bg-dark-800/70 backdrop-blur-xl overflow-hidden shadow-xl shadow-black/20 animate-fade-in">
               {/* Top progress bar */}
-              <div className="h-2 w-full bg-dark-900/80 overflow-hidden">
+              <div
+                className="h-2 w-full bg-dark-900/80 overflow-hidden"
+                role="progressbar"
+                aria-label="Download progress"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={downloadStatus === STATUS.CONNECTING ? undefined : Math.round(Math.min(Math.max(progress, 0), 100))}
+                aria-valuetext={downloadStatus === STATUS.CONNECTING ? 'Connecting to the download server' : `${formatPercent(progress)} complete`}
+              >
                 <div
-                  className={`h-full transition-all duration-300 ease-out rounded-r-full ${
+                  className={`progress-fill h-full transition-all duration-300 ease-out rounded-r-full ${
                     downloadStatus === STATUS.ERROR
-                      ? 'bg-red-500'
-                      : downloadStatus === STATUS.DONE
-                      ? 'bg-gradient-to-r from-accent-emerald to-teal-400'
+                      ? 'progress-error bg-red-500'
                       : downloadStatus === STATUS.CONNECTING
                       ? 'bg-gradient-to-r from-accent-violet via-accent-fuchsia to-accent-cyan bg-[length:200%_100%] animate-shimmer'
+                      : downloadStatus === STATUS.DONE
+                      ? 'bg-gradient-to-r from-accent-emerald to-teal-400'
                       : 'progress-sheen bg-gradient-to-r from-accent-violet via-accent-fuchsia to-accent-cyan shadow-[0_0_16px_rgba(217,70,239,0.65)]'
                   }`}
                   style={{
@@ -613,8 +622,10 @@ function App() {
                       <div className="text-right">
                         <span
                           data-testid="live-progress-percent"
-                          className={`text-xl sm:text-2xl font-extrabold tabular-nums tracking-tight ${
-                            downloadStatus === STATUS.DONE
+                          className={`progress-percent text-xl sm:text-2xl font-extrabold tabular-nums tracking-tight ${
+                            downloadStatus === STATUS.ERROR
+                              ? 'text-red-400'
+                              : downloadStatus === STATUS.DONE
                               ? 'text-accent-emerald'
                               : 'bg-gradient-to-r from-accent-cyan via-accent-fuchsia to-accent-pink bg-clip-text text-transparent'
                           }`}
@@ -769,8 +780,7 @@ function App() {
           )}
         </main>
 
-        {/* Decorative bottom glow line */}
-        <div className="absolute inset-x-0 -bottom-px mx-auto h-px w-1/2 bg-gradient-to-r from-transparent via-accent-fuchsia/45 to-transparent" />
+        <div className="main-bottom-line absolute inset-x-0 -bottom-px mx-auto h-px w-1/2 bg-gradient-to-r from-transparent via-accent-fuchsia/45 to-transparent" />
 
         {/* ── Footer ── */}
         <footer className="mt-7 sm:mt-9 text-center">
