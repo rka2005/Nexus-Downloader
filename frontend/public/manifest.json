@@ -1,14 +1,14 @@
 {
     "id": "/",
-    "name": "Downloader",
-    "short_name": "Downloader",
-    "description": "Download and manage your media files easily.",
+    "name": "OwnMedia Studio",
+    "short_name": "OwnMedia",
+    "description": "Download and play your saved media with OwnMedia Studio.",
     "start_url": "/",
     "scope": "/",
     "display": "standalone",
-    "orientation": "any",
-    "background_color": "#0f172a",
-    "theme_color": "#0f172a",
+    "orientation": "portrait",
+    "background_color": "#10100f",
+    "theme_color": "#10100f",
     "prefer_related_applications": false,
     "icons": [
         {

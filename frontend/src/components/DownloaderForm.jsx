@@ -38,6 +38,7 @@ const DownloaderForm = ({
   setFormatChoice,
   handleFetchMedia,
   loading,
+  offline = false,
   error,
 }) => {
   const handlePaste = async () => {
@@ -207,7 +208,8 @@ const DownloaderForm = ({
           <button
             id="submit-button"
             type="submit"
-            disabled={loading}
+            disabled={loading || offline}
+            aria-describedby={offline ? 'offline-download-help' : undefined}
             className="download-submit btn-primary-gradient relative m-1.5 flex items-center justify-center gap-2 h-11 px-3.5 sm:px-5 rounded-xl bg-gradient-to-r from-accent-violet via-accent-fuchsia to-accent-pink text-white text-sm font-semibold shadow-lg shadow-accent-violet/25 transition-all duration-300 hover:brightness-110 hover:scale-[1.02] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 cursor-pointer shrink-0"
           >
             {loading ? (
@@ -215,12 +217,18 @@ const DownloaderForm = ({
             ) : (
               <>
                 <DownloadArrowIcon />
-                <span className="hidden sm:inline">Download</span>
+                <span className={offline ? '' : 'hidden sm:inline'}>{offline ? 'Offline' : 'Download'}</span>
               </>
             )}
           </button>
         </div>
       </div>
+
+      {offline && (
+        <p id="offline-download-help" className="max-w-xl mx-auto text-xs text-slate-400" role="status">
+          You’re offline. Your saved library is still available to play.
+        </p>
+      )}
 
       {/* ── Error message ── */}
       {error && (

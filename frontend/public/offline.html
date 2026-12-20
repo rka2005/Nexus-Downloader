@@ -6,9 +6,9 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <meta name="theme-color" content="#0f172a">
+    <meta name="theme-color" content="#10100f">
 
-    <title>Downloader - Offline</title>
+    <title>OwnMedia — Offline</title>
 
     <style>
         * {
@@ -23,7 +23,7 @@
             display: flex;
             justify-content: center;
             align-items: center;
-            background: #0f172a;
+            background: #10100f;
             color: white;
             font-family: Arial, sans-serif;
             padding: 20px;
@@ -34,8 +34,8 @@
             max-width: 400px;
             text-align: center;
             padding: 35px 25px;
-            background: #1e293b;
-            border: 1px solid #334155;
+            background: #1c1c1a;
+            border: 1px solid #363633;
             border-radius: 22px;
         }
 
@@ -50,7 +50,7 @@
         }
 
         p {
-            color: #94a3b8;
+            color: #aaa9a2;
             font-size: 15px;
             line-height: 1.7;
             margin-bottom: 15px;
@@ -61,8 +61,8 @@
             width: 100%;
             padding: 15px;
             margin-top: 25px;
-            background: #2563eb;
-            color: white;
+            background: #eab308;
+            color: #171509;
             border-radius: 12px;
             font-size: 16px;
             font-weight: 600;
@@ -70,13 +70,14 @@
         }
 
         .retry:hover {
-            background: #1d4ed8;
+            background: #facc15;
+            color: #171509;
         }
 
         .brand {
             margin-top: 25px;
             font-size: 13px;
-            color: #94a3b8;
+            color: #aaa9a2;
         }
     </style>
 </head>
@@ -85,26 +86,24 @@
 
     <main class="container">
 
-        <div class="icon">📡</div>
+        <div class="icon" aria-hidden="true">📡</div>
 
-        <h1>No Internet Connection</h1>
+        <h1>OwnMedia is offline</h1>
 
         <p>
-            Downloader requires an active internet
-            connection to process your downloads.
+            You need an internet connection to download new media.
         </p>
 
         <p>
-            Please check your Wi-Fi or mobile data
-            connection and try again.
+            After OwnMedia has loaded once, your saved library can be opened from the installed app and played offline.
         </p>
 
         <a class="retry" href="/">
-            Try Again
+            Open OwnMedia
         </a>
 
         <div class="brand">
-            Downloader
+            OwnMedia Studio
         </div>
 
     </main>

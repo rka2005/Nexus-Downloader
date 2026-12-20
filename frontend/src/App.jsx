@@ -12,6 +12,11 @@ import {
   MobileAppNavigation,
   MobileAppSettings,
 } from './components/MobileAppNavigation';
+import {
+  deleteOfflineMedia,
+  getOfflineMedia,
+  saveOfflineMedia,
+} from './storage/offlineMedia';
 
 const CONFIGURED_API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/, '');
 const API_BASE_URL = CONFIGURED_API_BASE_URL || (import.meta.env.DEV ? '/api' : '');
@@ -55,6 +60,7 @@ const getInitialDownloadHistory = () => {
       format: item.format,
       sizeLabel: item.sizeLabel,
       downloadedAt: item.downloadedAt,
+      offlineAvailable: item.offlineAvailable === true,
     }));
   } catch (error) {
     console.error('Unable to read saved download history.', error);
@@ -91,6 +97,25 @@ const filenameFromHeaders = (response, fallback = 'download') => {
   }
 };
 
+const mimeTypeForDownload = (responseType, mediaType, format, filename) => {
+  const headerType = responseType?.split(';')[0].trim().toLowerCase();
+  if (headerType && headerType !== 'application/octet-stream') return headerType;
+
+  const extension = format === 'best'
+    ? filename.split('.').pop()?.toLowerCase()
+    : format;
+  const types = {
+    mp4: 'video/mp4',
+    webm: mediaType === 'audio' ? 'audio/webm' : 'video/webm',
+    mkv: 'video/x-matroska',
+    m4a: 'audio/mp4',
+    mp3: 'audio/mpeg',
+    wav: 'audio/wav',
+    flac: 'audio/flac',
+  };
+  return types[extension] || '';
+};
+
 /* ── Download status phases ── */
 const STATUS = {
   IDLE: 'idle',
@@ -114,6 +139,10 @@ function App() {
   const [isMobileApp] = useState(() => document.documentElement.dataset.appMode === 'mobile');
   const [mobileTab, setMobileTab] = useState('home');
   const [downloadHistory, setDownloadHistory] = useState(getInitialDownloadHistory);
+  const [isOnline, setIsOnline] = useState(() => window.navigator.onLine);
+  const [historyError, setHistoryError] = useState('');
+  const [activePlayback, setActivePlayback] = useState(null);
+  const [playbackError, setPlaybackError] = useState('');
   const [url, setUrl] = useState('');
   const [mediaType, setMediaType] = useState('video');
   const [formatChoice, setFormatChoice] = useState('mp4');
@@ -136,6 +165,15 @@ function App() {
   const eventSourceRef = useRef(null);
   const activeJobIdRef = useRef(null);
   const cancelledByUserRef = useRef(false);
+  const downloadHistoryRef = useRef(downloadHistory);
+
+  const updateDownloadHistory = (update) => {
+    const nextHistory = typeof update === 'function'
+      ? update(downloadHistoryRef.current)
+      : update;
+    downloadHistoryRef.current = nextHistory;
+    setDownloadHistory(nextHistory);
+  };
 
   useEffect(() => {
     const colorScheme = window.matchMedia('(prefers-color-scheme: light)');
@@ -166,6 +204,30 @@ function App() {
   useEffect(() => {
     window.localStorage.setItem(DOWNLOAD_HISTORY_KEY, JSON.stringify(downloadHistory));
   }, [downloadHistory]);
+
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (mobileTab !== 'downloads') {
+      setActivePlayback(null);
+      setPlaybackError('');
+    }
+  }, [mobileTab]);
+
+  useEffect(() => {
+    if (!activePlayback?.url) return undefined;
+    return () => window.URL.revokeObjectURL(activePlayback.url);
+  }, [activePlayback?.url]);
 
   useEffect(() => {
     return () => {
@@ -339,6 +401,11 @@ function App() {
 
   const handleFetchMedia = async (e) => {
     e.preventDefault();
+    if (!isOnline || !window.navigator.onLine) {
+      setError('You are offline. Saved files in your Downloads library are still available to play.');
+      return;
+    }
+
     if (!url.trim()) {
       setError('Add a valid URL before downloading.');
       return;
@@ -432,9 +499,28 @@ function App() {
       }
 
       setProgress(100);
-      const blob = new Blob(chunks);
-      const downloadUrl = window.URL.createObjectURL(blob);
       const filename = filenameFromHeaders(fileResponse, readySnapshot?.filename || 'download');
+      const contentType = mimeTypeForDownload(
+        fileResponse.headers.get('content-type'),
+        mediaType,
+        formatChoice,
+        filename,
+      );
+      const blob = new Blob(chunks, contentType ? { type: contentType } : undefined);
+      const historyId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      let offlineAvailable = false;
+      if (isMobileApp) {
+        setStatusMessage('Saving a copy for offline playback...');
+        try {
+          await saveOfflineMedia(historyId, blob);
+          offlineAvailable = true;
+        } catch (storageError) {
+          console.error('Unable to save the download for offline playback.', storageError);
+          setError('The file was downloaded, but OwnMedia could not save an offline copy. Check device storage and try again.');
+        }
+      }
+
+      const downloadUrl = window.URL.createObjectURL(blob);
       setDownloadFilename(filename);
       setTotalBytes(blob.size);
       setDownloadedBytes(blob.size);
@@ -450,18 +536,30 @@ function App() {
       window.URL.revokeObjectURL(downloadUrl);
 
       const completedAt = new Date().toISOString();
-      setDownloadHistory((currentHistory) => [
-        {
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-          title: mediaTitle.trim() || filename,
-          filename,
-          type: mediaType,
-          format: formatChoice,
-          sizeLabel: formatBytes(blob.size),
-          downloadedAt: completedAt,
-        },
-        ...currentHistory,
-      ].slice(0, MAX_DOWNLOAD_HISTORY));
+      const historyItem = {
+        id: historyId,
+        title: mediaTitle.trim() || filename,
+        filename,
+        type: mediaType,
+        format: formatChoice,
+        sizeLabel: formatBytes(blob.size),
+        downloadedAt: completedAt,
+        offlineAvailable,
+      };
+      const nextHistory = [historyItem, ...downloadHistoryRef.current];
+      const removedItems = nextHistory.slice(MAX_DOWNLOAD_HISTORY);
+
+      for (const item of removedItems) {
+        if (!item.offlineAvailable) continue;
+        try {
+          await deleteOfflineMedia(item.id);
+        } catch (storageError) {
+          console.error('Unable to remove an old offline library file.', storageError);
+          setHistoryError('Some old offline copies could not be removed from this device.');
+        }
+      }
+
+      updateDownloadHistory(nextHistory.slice(0, MAX_DOWNLOAD_HISTORY));
 
       setDownloadStatus(STATUS.DONE);
     } catch (requestError) {
@@ -507,6 +605,57 @@ function App() {
     setError('');
     setDownloadStatus(STATUS.IDLE);
     resetProgressState();
+  };
+
+  const handlePlayHistoryItem = async (item) => {
+    setPlaybackError('');
+
+    try {
+      const blob = await getOfflineMedia(item.id);
+      if (!blob) {
+        updateDownloadHistory((items) => items.map((historyItem) =>
+          historyItem.id === item.id
+            ? { ...historyItem, offlineAvailable: false }
+            : historyItem
+        ));
+        setPlaybackError('This offline copy is no longer available. Download the file again while online.');
+        return;
+      }
+
+      setActivePlayback({
+        id: item.id,
+        title: item.title,
+        type: item.type,
+        url: window.URL.createObjectURL(blob),
+      });
+    } catch (storageError) {
+      console.error('Unable to open the saved offline media.', storageError);
+      setPlaybackError('OwnMedia could not open this offline file. Try again or download it again while online.');
+    }
+  };
+
+  const handleRemoveHistoryItem = async (item) => {
+    setHistoryError('');
+
+    if (item.offlineAvailable) {
+      try {
+        await deleteOfflineMedia(item.id);
+      } catch (storageError) {
+        console.error('Unable to remove the offline media file.', storageError);
+        setHistoryError('OwnMedia could not remove this offline copy. Please try again.');
+        return;
+      }
+    }
+
+    updateDownloadHistory((items) => items.filter((historyItem) => historyItem.id !== item.id));
+    if (activePlayback?.id === item.id) {
+      setActivePlayback(null);
+      setPlaybackError('');
+    }
+  };
+
+  const handlePlaybackError = () => {
+    setPlaybackError('This file format could not be played by your browser. Try a different format when downloading.');
   };
 
   /* ── Status card content helper ── */
@@ -603,7 +752,7 @@ function App() {
           </button>
         </div>
 
-        {isMobileApp && <MobileAppHeader />}
+        {isMobileApp && <MobileAppHeader isOnline={isOnline} />}
 
         {(!isMobileApp || mobileTab === 'home') && (
           <>
@@ -658,6 +807,7 @@ function App() {
             setFormatChoice={setFormatChoice}
             handleFetchMedia={handleFetchMedia}
             loading={loading}
+            offline={!isOnline}
             error={error}
           />
 
@@ -896,7 +1046,13 @@ function App() {
         {isMobileApp && mobileTab === 'downloads' && (
           <DownloadHistory
             downloads={downloadHistory}
-            onRemove={(id) => setDownloadHistory((items) => items.filter((item) => item.id !== id))}
+            onRemove={handleRemoveHistoryItem}
+            onPlay={handlePlayHistoryItem}
+            playback={activePlayback}
+            playbackError={playbackError}
+            historyError={historyError}
+            onPlaybackError={handlePlaybackError}
+            onClosePlayback={() => setActivePlayback(null)}
           />
         )}
 

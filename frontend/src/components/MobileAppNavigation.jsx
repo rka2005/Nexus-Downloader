@@ -20,14 +20,20 @@ function TabIcon({ name }) {
   );
 }
 
-export function MobileAppHeader() {
+export function MobileAppHeader({ isOnline }) {
   return (
     <header className="mobile-app-header">
-      <img src="/favicon.svg" alt="" width="42" height="42" />
-      <div>
-        <p className="mobile-app-brand">OwnMedia</p>
-        <p className="mobile-app-tagline">Your personal media studio</p>
+      <div className="mobile-app-identity">
+        <img src="/favicon.svg" alt="" width="42" height="42" />
+        <div>
+          <p className="mobile-app-brand">OwnMedia</p>
+          <p className="mobile-app-tagline">Your personal media studio</p>
+        </div>
       </div>
+      <p className={`mobile-connectivity ${isOnline ? 'is-online' : 'is-offline'}`} role="status">
+        <span aria-hidden="true" />
+        {isOnline ? 'Online mode' : 'Offline mode'}
+      </p>
     </header>
   );
 }
@@ -56,20 +62,66 @@ export function MobileAppNavigation({ activeTab, onTabChange, downloadCount }) {
   );
 }
 
-export function DownloadHistory({ downloads, onRemove }) {
+export function DownloadHistory({
+  downloads,
+  onRemove,
+  onPlay,
+  playback,
+  playbackError,
+  historyError,
+  onPlaybackError,
+  onClosePlayback,
+}) {
   return (
     <section className="mobile-page" aria-labelledby="downloads-heading">
       <div className="mobile-page-heading">
         <p className="mobile-eyebrow">YOUR LIBRARY</p>
         <h1 id="downloads-heading">Downloads</h1>
-        <p>Completed files saved from OwnMedia. Your original links are never stored here.</p>
+        <p>Play your saved video and audio files offline. Source links are never added to your library.</p>
       </div>
+
+      {historyError && <p className="mobile-storage-error" role="alert">{historyError}</p>}
+      {playbackError && <p className="mobile-storage-error" role="alert">{playbackError}</p>}
+
+      {playback && (
+        <div className="mobile-media-player" aria-labelledby="media-player-heading">
+          <div className="mobile-player-heading">
+            <div>
+              <p className="mobile-eyebrow">PLAYING FROM YOUR DEVICE</p>
+              <h2 id="media-player-heading">{playback.title}</h2>
+            </div>
+            <button type="button" className="mobile-close-player" onClick={onClosePlayback}>
+              Close player
+            </button>
+          </div>
+          {playback.type === 'audio' ? (
+            <audio
+              aria-label={`Audio player for ${playback.title}`}
+              controls
+              autoPlay
+              preload="metadata"
+              src={playback.url}
+              onError={onPlaybackError}
+            />
+          ) : (
+            <video
+              aria-label={`Video player for ${playback.title}`}
+              controls
+              autoPlay
+              playsInline
+              preload="metadata"
+              src={playback.url}
+              onError={onPlaybackError}
+            />
+          )}
+        </div>
+      )}
 
       {downloads.length === 0 ? (
         <div className="mobile-empty-state">
           <span className="mobile-empty-icon"><TabIcon name="downloads" /></span>
           <h2>No downloads yet</h2>
-          <p>When a video or audio file finishes downloading, it will appear here.</p>
+          <p>Files you download with OwnMedia are saved here for offline playback.</p>
         </div>
       ) : (
         <ul className="mobile-download-list" aria-label="Completed downloads">
@@ -90,17 +142,31 @@ export function DownloadHistory({ downloads, onRemove }) {
                   <p title={download.filename}>{download.filename}</p>
                   <span>{download.type === 'audio' ? 'Audio' : 'Video'} · {download.format.toUpperCase()} · {download.sizeLabel}</span>
                   <time dateTime={download.downloadedAt}>{dateLabel}</time>
+                  <span className={download.offlineAvailable ? 'mobile-offline-ready' : 'mobile-offline-missing'}>
+                    {download.offlineAvailable ? 'Available offline' : 'Offline copy unavailable'}
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  className="mobile-remove-download"
-                  aria-label={`Remove ${title} from download history`}
-                  onClick={() => onRemove(download.id)}
-                >
-                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3" />
-                  </svg>
-                </button>
+                <div className="mobile-download-actions">
+                  <button
+                    type="button"
+                    className="mobile-play-download"
+                    disabled={!download.offlineAvailable}
+                    aria-label={`Play ${title} offline`}
+                    onClick={() => onPlay(download)}
+                  >
+                    Play
+                  </button>
+                  <button
+                    type="button"
+                    className="mobile-remove-download"
+                    aria-label={`Remove ${title} and its offline copy from the OwnMedia library`}
+                    onClick={() => onRemove(download)}
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3" />
+                    </svg>
+                  </button>
+                </div>
               </li>
             );
           })}
@@ -144,7 +210,7 @@ export function MobileAppSettings({ appearance, onAppearanceChange }) {
       </fieldset>
 
       <p className="mobile-settings-note">
-        Download history stores file details only. It does not store the links you entered or remove files from your device.
+        Offline copies are kept in OwnMedia on this device. Removing an item here does not delete the original file from your device’s Downloads folder.
       </p>
     </section>
   );
