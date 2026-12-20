@@ -211,11 +211,11 @@ html[data-app-mode="mobile"] #root .main-card .mobile-app-header p {
 html[data-app-mode="mobile"] #root .main-card .mobile-app-header .mobile-connectivity {
   display: inline-flex;
   flex: 0 0 auto;
-  justify-self: end;
+  justify-self: start;
   align-items: center;
   gap: 6px;
   margin: 0;
-  padding: 7px 2px;
+  padding: 7px 9px;
   border: 1px solid var(--mobile-edge);
   border-radius: 999px;
   background: var(--mobile-panel);
