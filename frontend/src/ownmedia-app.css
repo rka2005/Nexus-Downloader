@@ -166,13 +166,14 @@ html[data-app-mode="mobile"] #root .ambient-orbs {
 }
 
 html[data-app-mode="mobile"] .mobile-app-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  gap: 8px;
   margin: 0 0 30px;
   padding: 0;
   background: none;
+  background-position: right top;
   text-align: left;
 }
 
@@ -210,12 +211,14 @@ html[data-app-mode="mobile"] #root .main-card .mobile-app-header p {
 html[data-app-mode="mobile"] #root .main-card .mobile-app-header .mobile-connectivity {
   display: inline-flex;
   flex: 0 0 auto;
+  justify-self: end;
   align-items: center;
   gap: 6px;
   margin: 0;
   padding: 7px 9px;
   border: 1px solid var(--mobile-edge);
   border-radius: 999px;
+  background: var(--mobile-panel);
   color: var(--mobile-muted);
   font-size: 10px;
   font-weight: 700;
