@@ -1,0 +1,411 @@
+/* ---------- animated conic angle (for the spinning ring) ---------- */
+@property --dl-angle {
+    syntax: "<angle>";
+    initial-value: 0deg;
+    inherits: false;
+}
+
+.dl-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: grid;
+    place-items: center;
+    background: radial-gradient(circle at 50% 40%, #1b1030 0%, #0a0612 70%);
+}
+
+.dl-wrap {
+    --dl-size: 120px;
+    --dl-purple: #8b3dff;
+    --dl-pink: #d63df0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 34px;
+    color: #fff;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.dl-stage {
+    position: relative;
+    width: var(--dl-size);
+    height: var(--dl-size);
+    animation: dl-float 2.4s ease-in-out infinite;
+}
+
+/* ---------- glow ---------- */
+.dl-glow {
+    position: absolute;
+    inset: -20%;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--dl-pink) 0%, var(--dl-purple) 40%, transparent 70%);
+    filter: blur(28px);
+    opacity: 0.55;
+    animation: dl-glow 1.6s ease-in-out infinite;
+}
+
+/* ---------- spinning ring ---------- */
+.dl-ring {
+    position: absolute;
+    inset: -12px;
+    border-radius: calc(var(--dl-size) * 0.34);
+    padding: 4px;
+    background: conic-gradient(from var(--dl-angle),
+            transparent 0deg,
+            var(--dl-purple) 120deg,
+            var(--dl-pink) 220deg,
+            #fff 260deg,
+            transparent 300deg);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    animation: dl-spin 1.4s linear infinite;
+}
+
+/* ---------- tile ---------- */
+.dl-tile {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: calc(var(--dl-size) * 0.26);
+    background: linear-gradient(135deg, #8a3cff 0%, #b83df2 55%, #d63df0 100%);
+    box-shadow:
+        0 12px 40px rgba(139, 61, 255, 0.5),
+        inset 0 2px 0 rgba(255, 255, 255, 0.25);
+    overflow: hidden;
+    animation: dl-pop 1.6s cubic-bezier(0.3, 0, 0.3, 1) infinite;
+}
+
+.dl-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.dl-svg line,
+.dl-svg polyline {
+    stroke: #fff;
+    stroke-width: 7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
+}
+
+/* ---------- arrow drops and lands on the tray ---------- */
+.dl-arrow {
+    animation: dl-drop 1.6s cubic-bezier(0.55, 0, 0.7, 1) infinite;
+}
+
+.dl-tray {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: dl-squash 1.6s ease-out infinite;
+}
+
+/* ---------- shine ---------- */
+.dl-shine {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.35) 50%, transparent 65%);
+    transform: translateX(-120%);
+    animation: dl-shine 2.4s ease-in-out infinite;
+}
+
+/* ---------- ripples ---------- */
+.dl-ripple {
+    position: absolute;
+    left: 50%;
+    top: 73%;
+    width: 40%;
+    height: 10%;
+    margin-left: -20%;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.8);
+    opacity: 0;
+    z-index: 2;
+    animation: dl-ripple 1.6s ease-out infinite;
+}
+
+.dl-ripple--2 {
+    animation-delay: 0.15s;
+}
+
+/* ---------- particles ---------- */
+.dl-particle {
+    position: absolute;
+    left: calc(50% + var(--x));
+    bottom: -10%;
+    width: var(--s);
+    height: var(--s);
+    border-radius: 50%;
+    background: linear-gradient(135deg, #fff, var(--dl-pink));
+    box-shadow: 0 0 10px var(--dl-pink);
+    opacity: 0;
+    animation: dl-rise 1.8s ease-out infinite;
+    animation-delay: var(--delay);
+}
+
+/* ---------- text ---------- */
+.dl-text {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+}
+
+.dl-label {
+    background: linear-gradient(90deg, #fff 0%, #e2b8ff 25%, #fff 50%);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: dl-text-shine 2s linear infinite;
+}
+
+.dl-dots i {
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    margin-left: 4px;
+    border-radius: 50%;
+    background: var(--dl-pink);
+    animation: dl-bounce 1s ease-in-out infinite;
+}
+
+.dl-dots i:nth-child(2) {
+    animation-delay: 0.15s;
+}
+
+.dl-dots i:nth-child(3) {
+    animation-delay: 0.3s;
+}
+
+.dl-pct {
+    margin-left: 12px;
+    font-variant-numeric: tabular-nums;
+    color: #e2b8ff;
+}
+
+/* ---------- progress bar ---------- */
+.dl-bar {
+    width: calc(var(--dl-size) * 2);
+    height: 6px;
+    margin-top: -14px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+}
+
+.dl-bar-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, var(--dl-purple), var(--dl-pink));
+    box-shadow: 0 0 12px var(--dl-pink);
+    transition: width 0.3s ease;
+}
+
+/* ---------- keyframes ---------- */
+@keyframes dl-spin {
+    to {
+        --dl-angle: 360deg;
+    }
+}
+
+@keyframes dl-float {
+
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-8px);
+    }
+}
+
+@keyframes dl-glow {
+
+    0%,
+    100% {
+        opacity: 0.4;
+        transform: scale(0.95);
+    }
+
+    50% {
+        opacity: 0.8;
+        transform: scale(1.1);
+    }
+}
+
+@keyframes dl-pop {
+
+    0%,
+    50%,
+    100% {
+        transform: scale(1);
+    }
+
+    58% {
+        transform: scale(0.94);
+    }
+
+    70% {
+        transform: scale(1.04);
+    }
+
+    85% {
+        transform: scale(1);
+    }
+}
+
+@keyframes dl-drop {
+    0% {
+        transform: translateY(-38px);
+        opacity: 0;
+    }
+
+    20% {
+        transform: translateY(-20px);
+        opacity: 1;
+    }
+
+    55% {
+        transform: translateY(12px);
+        opacity: 1;
+    }
+
+    70% {
+        transform: translateY(18px);
+        opacity: 0;
+    }
+
+    100% {
+        transform: translateY(18px);
+        opacity: 0;
+    }
+}
+
+@keyframes dl-squash {
+
+    0%,
+    50% {
+        transform: scale(1, 1);
+        opacity: 0.9;
+    }
+
+    58% {
+        transform: scale(1.22, 0.6);
+        opacity: 1;
+    }
+
+    75% {
+        transform: scale(0.96, 1.1);
+    }
+
+    100% {
+        transform: scale(1, 1);
+        opacity: 0.9;
+    }
+}
+
+@keyframes dl-ripple {
+
+    0%,
+    52% {
+        transform: scale(0.4);
+        opacity: 0;
+    }
+
+    58% {
+        opacity: 0.9;
+    }
+
+    100% {
+        transform: scale(3.2);
+        opacity: 0;
+    }
+}
+
+@keyframes dl-shine {
+
+    0%,
+    30% {
+        transform: translateX(-120%);
+    }
+
+    70%,
+    100% {
+        transform: translateX(120%);
+    }
+}
+
+@keyframes dl-rise {
+    0% {
+        transform: translateY(0) scale(0.4);
+        opacity: 0;
+    }
+
+    20% {
+        opacity: 1;
+    }
+
+    100% {
+        transform: translateY(-190%) scale(1);
+        opacity: 0;
+    }
+}
+
+@keyframes dl-text-shine {
+    to {
+        background-position: -200% 0;
+    }
+}
+
+@keyframes dl-bounce {
+
+    0%,
+    80%,
+    100% {
+        transform: translateY(0);
+        opacity: 0.5;
+    }
+
+    40% {
+        transform: translateY(-6px);
+        opacity: 1;
+    }
+}
+
+/* ---------- accessibility ---------- */
+@media (prefers-reduced-motion: reduce) {
+
+    .dl-stage,
+    .dl-glow,
+    .dl-ring,
+    .dl-tile,
+    .dl-arrow,
+    .dl-tray,
+    .dl-shine,
+    .dl-ripple,
+    .dl-particle,
+    .dl-label,
+    .dl-dots i {
+        animation-duration: 6s;
+    }
+}
+
+[data-theme="light"] .dl-wrap {
+    color: #1e1b4b;
+}
+
+[data-theme="light"] .dl-label {
+    background-image: linear-gradient(90deg, #4c1d95 0%, #c026d3 25%, #4c1d95 50%);
+    background-size: 200% 100%;
+}
+
+[data-theme="light"] .dl-pct {
+    color: #7e22ce;
+}

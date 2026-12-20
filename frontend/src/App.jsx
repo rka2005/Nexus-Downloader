@@ -5,9 +5,62 @@ import facebookIcon from './assets/facebook.svg';
 import instagramIcon from './assets/instagram.svg';
 import youtubeIcon from './assets/youtube.svg';
 import telegramIcon from './assets/telegram.svg';
+import DownloadLoader from "./components/DownloadLoader";
+import {
+  DownloadHistory,
+  MobileAppHeader,
+  MobileAppNavigation,
+  MobileAppSettings,
+} from './components/MobileAppNavigation';
 
 const CONFIGURED_API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/, '');
 const API_BASE_URL = CONFIGURED_API_BASE_URL || (import.meta.env.DEV ? '/api' : '');
+const DOWNLOAD_HISTORY_KEY = 'ownmedia-download-history';
+const MAX_DOWNLOAD_HISTORY = 100;
+
+const getInitialAppearance = () => {
+  const savedAppearance = window.localStorage.getItem('ownmedia-appearance');
+  if (['system', 'light', 'dark'].includes(savedAppearance)) return savedAppearance;
+
+  const savedTheme = window.localStorage.getItem('ownmedia-theme');
+  return ['light', 'dark'].includes(savedTheme) ? savedTheme : 'system';
+};
+
+const getThemeForAppearance = (appearance) => {
+  if (appearance !== 'system') return appearance;
+  return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+};
+
+const getInitialDownloadHistory = () => {
+  const savedHistory = window.localStorage.getItem(DOWNLOAD_HISTORY_KEY);
+  if (!savedHistory) return [];
+
+  try {
+    const parsedHistory = JSON.parse(savedHistory);
+    if (!Array.isArray(parsedHistory)) return [];
+    return parsedHistory.filter((item) =>
+      item &&
+      typeof item.id === 'string' &&
+      typeof item.title === 'string' &&
+      typeof item.filename === 'string' &&
+      (item.type === 'video' || item.type === 'audio') &&
+      typeof item.format === 'string' &&
+      typeof item.sizeLabel === 'string' &&
+      typeof item.downloadedAt === 'string'
+    ).slice(0, MAX_DOWNLOAD_HISTORY).map((item) => ({
+      id: item.id,
+      title: item.title,
+      filename: item.filename,
+      type: item.type,
+      format: item.format,
+      sizeLabel: item.sizeLabel,
+      downloadedAt: item.downloadedAt,
+    }));
+  } catch (error) {
+    console.error('Unable to read saved download history.', error);
+    return [];
+  }
+};
 
 const toUserFacingError = (status, detail) => {
   if (status === 403) {
@@ -56,10 +109,11 @@ const PLATFORMS = [
 ];
 
 function App() {
-  const [theme, setTheme] = useState(() => {
-    const savedTheme = window.localStorage.getItem('ownmedia-theme');
-    return savedTheme || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
-  });
+  const [themePreference, setThemePreference] = useState(getInitialAppearance);
+  const [theme, setTheme] = useState(() => getThemeForAppearance(themePreference));
+  const [isMobileApp] = useState(() => document.documentElement.dataset.appMode === 'mobile');
+  const [mobileTab, setMobileTab] = useState('home');
+  const [downloadHistory, setDownloadHistory] = useState(getInitialDownloadHistory);
   const [url, setUrl] = useState('');
   const [mediaType, setMediaType] = useState('video');
   const [formatChoice, setFormatChoice] = useState('mp4');
@@ -84,9 +138,34 @@ function App() {
   const cancelledByUserRef = useRef(false);
 
   useEffect(() => {
+    const colorScheme = window.matchMedia('(prefers-color-scheme: light)');
+    const applyAppearance = () => {
+      setTheme(themePreference === 'system'
+        ? (colorScheme.matches ? 'light' : 'dark')
+        : themePreference);
+    };
+
+    applyAppearance();
+    window.localStorage.setItem('ownmedia-appearance', themePreference);
+    if (themePreference !== 'system') return undefined;
+
+    if (colorScheme.addEventListener) {
+      colorScheme.addEventListener('change', applyAppearance);
+      return () => colorScheme.removeEventListener('change', applyAppearance);
+    }
+
+    colorScheme.addListener(applyAppearance);
+    return () => colorScheme.removeListener(applyAppearance);
+  }, [themePreference]);
+
+  useEffect(() => {
     document.documentElement.dataset.theme = theme;
     window.localStorage.setItem('ownmedia-theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    window.localStorage.setItem(DOWNLOAD_HISTORY_KEY, JSON.stringify(downloadHistory));
+  }, [downloadHistory]);
 
   useEffect(() => {
     return () => {
@@ -370,6 +449,20 @@ function App() {
       link.remove();
       window.URL.revokeObjectURL(downloadUrl);
 
+      const completedAt = new Date().toISOString();
+      setDownloadHistory((currentHistory) => [
+        {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          title: mediaTitle.trim() || filename,
+          filename,
+          type: mediaType,
+          format: formatChoice,
+          sizeLabel: formatBytes(blob.size),
+          downloadedAt: completedAt,
+        },
+        ...currentHistory,
+      ].slice(0, MAX_DOWNLOAD_HISTORY));
+
       setDownloadStatus(STATUS.DONE);
     } catch (requestError) {
       if (requestError.name === 'AbortError' || cancelledByUserRef.current) {
@@ -483,7 +576,7 @@ function App() {
         <div className="absolute top-1/2 left-1/2 h-[320px] w-[320px] sm:h-[440px] sm:w-[440px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent-cyan/10 blur-[90px] sm:blur-[110px] animate-glow-pulse [animation-delay:3.5s]" />
       </div>
 
-      <div className="main-card relative w-full max-w-[860px] rounded-2xl sm:rounded-3xl border border-glass-white-12 bg-glass-white-5 p-5 sm:p-8 md:p-11 shadow-[0_24px_90px_-20px_rgba(124,58,237,0.3)] backdrop-blur-2xl animate-slide-up">
+      <div className="main-card relative w-full max-w-[860px] rounded-2xl sm:rounded-3xl border border-glass-white-12 bg-glass-white-5 p-5 sm:p-8 md:p-11 shadow-[0_24px_90px_-20px_rgba(124,58,237,0.3)] backdrop-blur-2xl">
         <div className="main-top-line absolute inset-x-0 -top-px mx-auto h-px w-3/4 bg-gradient-to-r from-transparent via-accent-fuchsia/70 to-transparent" />
 
         {/* ── Top utility bar ── */}
@@ -499,7 +592,7 @@ function App() {
             type="button"
             aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
             title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-            onClick={() => setTheme((currentTheme) => (currentTheme === 'dark' ? 'light' : 'dark'))}
+            onClick={() => setThemePreference(theme === 'dark' ? 'light' : 'dark')}
             className="flex h-10 w-10 items-center justify-center rounded-xl border border-glass-white-12 bg-dark-800/60 text-slate-400 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent-violet/40 hover:text-accent-violet focus:outline-none focus:ring-2 focus:ring-accent-violet/30 cursor-pointer"
           >
             {theme === 'dark' ? (
@@ -510,6 +603,10 @@ function App() {
           </button>
         </div>
 
+        {isMobileApp && <MobileAppHeader />}
+
+        {(!isMobileApp || mobileTab === 'home') && (
+          <>
         {/* ── Header ── */}
         <header className="relative text-center mb-7 sm:mb-9 px-1">
           <h1 className={`theme-title text-[clamp(1.85rem,8.5vw,3.65rem)] font-extrabold tracking-tight leading-[1.08] mb-2.5 sm:mb-3 drop-shadow-lg break-words [overflow-wrap:anywhere] ${
@@ -525,7 +622,7 @@ function App() {
         </header>
 
         {/* ── Supported platforms ── */}
-        <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 mb-8 pb-6 border-b border-dashed border-glass-white-12">
+        <div className="mobile-platform-list flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 mb-8 pb-6 border-b border-dashed border-glass-white-12">
           {PLATFORMS.map(({ src, alt, glow }) => (
             <div
               key={alt}
@@ -541,6 +638,14 @@ function App() {
           ))}
           <span className="text-xs text-slate-500 font-medium px-1.5">&amp; 1,000+ more</span>
         </div>
+
+        {isMobileApp && (
+          <div className="mobile-home-intro">
+            <p className="mobile-eyebrow">QUICK DOWNLOAD</p>
+            <h1>What would you like to save?</h1>
+            <p>Choose a format, paste a link, and your finished files will be saved in Downloads.</p>
+          </div>
+        )}
 
         {/* ── Form ── */}
         <main className="space-y-6">
@@ -589,6 +694,12 @@ function App() {
               </div>
 
               <div className="p-4 sm:p-6 space-y-4">
+                {loading && (
+                  <div className="flex justify-center py-4">
+                    <DownloadLoader size={90} label={status.label} />
+                  </div>
+                )}
+
                 {/* Status + Live Percentage Header */}
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-start gap-3.5 min-w-0">
@@ -779,6 +890,30 @@ function App() {
             </div>
           )}
         </main>
+          </>
+        )}
+
+        {isMobileApp && mobileTab === 'downloads' && (
+          <DownloadHistory
+            downloads={downloadHistory}
+            onRemove={(id) => setDownloadHistory((items) => items.filter((item) => item.id !== id))}
+          />
+        )}
+
+        {isMobileApp && mobileTab === 'settings' && (
+          <MobileAppSettings
+            appearance={themePreference}
+            onAppearanceChange={setThemePreference}
+          />
+        )}
+
+        {isMobileApp && (
+          <MobileAppNavigation
+            activeTab={mobileTab}
+            onTabChange={setMobileTab}
+            downloadCount={downloadHistory.length}
+          />
+        )}
 
         <div className="main-bottom-line absolute inset-x-0 -bottom-px mx-auto h-px w-1/2 bg-gradient-to-r from-transparent via-accent-fuchsia/45 to-transparent" />
 

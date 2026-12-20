@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "OwnMedia Studio",
+  "short_name": "OwnMedia",
+  "description": "Download and organize your media with OwnMedia Studio.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#10100f",
+  "theme_color": "#10100f",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
