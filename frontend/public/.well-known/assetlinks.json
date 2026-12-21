@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.rohitadak.ownmedia",
+        "sha256_cert_fingerprints": ["B3:B8:60:7B:42:5D:C0:3E:34:29:86:9F:E2:63:97:2E:BF:05:C7:8E:BD:3C:69:40:22:58:39:73:82:66:1A:31"]
+      }
+    }]
