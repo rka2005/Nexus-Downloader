@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import DownloaderForm from './components/DownloaderForm';
+import Loading from './Loading.jsx';
 
 import facebookIcon from './assets/facebook.svg';
 import instagramIcon from './assets/instagram.svg';
@@ -717,6 +718,8 @@ function App() {
   const formattedEta = formatEta(eta);
 
   return (
+    <>
+    <Loading />
     <div className="relative min-h-screen flex items-center justify-center overflow-hidden px-3 py-8 sm:px-6 sm:py-12 lg:px-8">
       <div className="pointer-events-none fixed inset-0 -z-10 bg-grid-mesh" />
       <div className="ambient-orbs pointer-events-none fixed inset-0 -z-10">
@@ -1079,6 +1082,7 @@ function App() {
         </footer>
       </div>
     </div>
+    </>
   );
 }
 
