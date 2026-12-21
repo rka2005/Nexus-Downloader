@@ -93,6 +93,25 @@
     position: absolute;
 }
 
+.startup-ring {
+    inset: -12px;
+    border: 1px solid rgba(224, 64, 240, 0.3);
+    border-top-color: #e040f0;
+    border-right-color: rgba(224, 64, 240, 0.6);
+    border-radius: 50%;
+    animation: ow-fallback-spin 2.4s linear infinite;
+}
+
+.startup-icon {
+    top: 50%;
+    left: 50%;
+    width: 76px;
+    height: 76px;
+    border-radius: 22px;
+    box-shadow: 0 0 24px rgba(139, 61, 255, 0.45);
+    transform: translate(-50%, -50%);
+}
+
 /* rotating light rays behind the logo */
 .startup-rays {
     left: 50%;
@@ -185,7 +204,7 @@
     width: 100%;
     height: 100%;
     overflow: visible;
-    filter: drop-shadow(0 12px 40px rgba(139, 61, 255, 0.7));
+    filter: drop-shadow(0 8px 24px rgba(139, 61, 255, 0.55));
     animation: ow-logo-in 1s cubic-bezier(0.2, 1.4, 0.4, 1) 1.2s backwards;
 }
 
@@ -287,6 +306,12 @@
     }
 }
 
+@keyframes ow-fallback-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 @keyframes ow-twinkle {
 
     0%,
@@ -374,7 +399,6 @@
     0% {
         transform: scale(0.1) rotate(-30deg);
         opacity: 0;
-        filter: blur(14px) drop-shadow(0 0 0 transparent);
     }
 
     60% {
@@ -481,13 +505,11 @@
     0% {
         transform: translateY(55%) scale(1.5);
         opacity: 0;
-        filter: blur(16px);
     }
 
     100% {
         transform: none;
         opacity: 1;
-        filter: none;
     }
 }
 
@@ -517,15 +539,13 @@
 
 @keyframes ow-caption {
     from {
-        letter-spacing: 0.95em;
+        transform: translateY(8px);
         opacity: 0;
-        filter: blur(6px);
     }
 
     to {
-        letter-spacing: 0.34em;
+        transform: translateY(0);
         opacity: 1;
-        filter: none;
     }
 }
 
@@ -583,6 +603,49 @@
     .startup-splash.is-leaving {
         animation: ow-fade-out 0.3s ease forwards !important;
     }
+}
+
+html[data-app-mode="mobile"] .startup-aurora,
+html[data-app-mode="mobile"] .startup-rays,
+html[data-app-mode="mobile"] .startup-halo,
+html[data-app-mode="mobile"] .startup-flash,
+html[data-app-mode="mobile"] .startup-shock,
+html[data-app-mode="mobile"] .startup-flare {
+    display: none;
+}
+
+html[data-app-mode="mobile"] .startup-logo {
+    animation-delay: 0.95s;
+}
+
+html[data-app-mode="mobile"] .startup-splash.is-leaving {
+    animation: ow-fade-out 0.45s ease-out forwards;
+}
+
+html[data-app-mode="mobile"] .startup-arrow,
+html[data-app-mode="mobile"] .startup-tray {
+    animation-delay: 1.4s;
+}
+
+html[data-app-mode="mobile"] .startup-letter {
+    animation: ow-letter-in 0.75s cubic-bezier(0.2, 0.9, 0.2, 1) calc(0.75s + var(--i) * 0.04s) backwards;
+}
+
+html[data-app-mode="mobile"] .startup-line {
+    animation-delay: 1.45s;
+}
+
+html[data-app-mode="mobile"] .startup-caption {
+    animation-delay: 1.55s;
+}
+
+html[data-app-mode="mobile"] .startup-progress {
+    animation-delay: 1.75s;
+}
+
+html[data-app-mode="mobile"] .startup-progress span {
+    animation-delay: 1.8s;
+    animation-duration: 0.85s;
 }
 
 @keyframes ow-fade-out {

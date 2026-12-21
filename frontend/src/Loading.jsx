@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import './Loading.css';
 
 const TITLE = 'OWNMEDIA';
+const isMobileApp = document.documentElement.dataset.appMode === 'mobile';
 
 /* tiny seeded random so the layout is identical on every load */
 function seeded(seed) {
@@ -24,7 +24,7 @@ function Loading({ onFinish }) {
 
   const stars = useMemo(() => {
     const r = seeded(7);
-    return Array.from({ length: 70 }, () => ({
+    return Array.from({ length: isMobileApp ? 18 : 70 }, () => ({
       x: r() * 100,
       y: r() * 100,
       s: 1 + r() * 2,
@@ -35,7 +35,7 @@ function Loading({ onFinish }) {
 
   const streaks = useMemo(() => {
     const r = seeded(21);
-    const count = 32;
+    const count = isMobileApp ? 10 : 32;
     return Array.from({ length: count }, (_, i) => ({
       a: (360 / count) * i + r() * 8,
       d: 38 + r() * 30,
@@ -46,8 +46,8 @@ function Loading({ onFinish }) {
 
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const closeAt = reducedMotion ? 700 : 4400;
-    const endAt = reducedMotion ? 750 : 4850;
+    const closeAt = reducedMotion ? 700 : isMobileApp ? 2750 : 4400;
+    const endAt = reducedMotion ? 1050 : isMobileApp ? 3200 : 4850;
 
     const closingTimer = window.setTimeout(() => setPhase('closing'), closeAt);
     const closedTimer = window.setTimeout(() => {
