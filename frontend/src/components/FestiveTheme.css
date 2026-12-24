@@ -1,4 +1,44 @@
 /* ============================================================================
+   CONTINUOUS FALLING SNOW
+   ============================================================================ */
+.festive-snow-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 900;
+}
+
+.festive-snowflake {
+    position: absolute;
+    top: -16px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #ffffff 30%, rgba(255, 255, 255, 0.25) 100%);
+    box-shadow: 0 0 6px rgba(255, 255, 255, 0.7);
+    animation: festiveSnowFall linear infinite;
+    will-change: transform;
+}
+
+.festive-snowflake--gold {
+    background: radial-gradient(circle, #fde047 35%, rgba(250, 204, 21, 0.2) 100%);
+    box-shadow: 0 0 8px rgba(250, 204, 21, 0.8);
+}
+
+@keyframes festiveSnowFall {
+    0% {
+        transform: translate3d(0, -10px, 0) rotate(0deg);
+    }
+
+    50% {
+        transform: translate3d(var(--snow-drift, 16px), 52vh, 0) rotate(180deg);
+    }
+
+    100% {
+        transform: translate3d(0, 105vh, 0) rotate(360deg);
+    }
+}
+
+/* ============================================================================
    UI STICKERS (HEADER, HEADINGS, EMPTY STATE, TAB BAR)
    ============================================================================ */
 .festive-logo-wrap {
@@ -750,6 +790,7 @@
 
 @media (prefers-reduced-motion: reduce) {
 
+    .festive-snowflake,
     .festive-santa-launcher,
     .festive-santa-arm,
     .festive-header-tree,

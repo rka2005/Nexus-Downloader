@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import './FestiveTheme.css';
 
 /* ============================================================================
@@ -11,6 +11,7 @@ import './FestiveTheme.css';
    ============================================================================ */
 export const FESTIVE_CONFIG = {
   mode: 'christmas', // 'auto' | 'christmas' | 'newyear' | 'off'
+  enableSnow: true,
   enableIntroSleigh: true,
   enableSantaGuide: true,
   enableStickers: true,
@@ -227,6 +228,49 @@ function SantaAvatarSvg() {
       <rect x="22" y="23" width="36" height="6.5" rx="3.2" fill="#FFFFFF" />
       <circle cx="60" cy="19" r="4.5" fill="#FFFFFF" />
     </svg>
+  );
+}
+
+/* ============================================================================
+   CONTINUOUS SNOWFALL OVERLAY
+   ============================================================================ */
+
+export function FestiveSnowfall({ theme }) {
+  const flakes = useMemo(
+    () =>
+      Array.from({ length: 28 }, (_, i) => ({
+        id: i,
+        left: `${(i * 37) % 100}%`,
+        size: 4 + (i % 5) * 2.2,
+        duration: 7 + (i % 7) * 1.4,
+        delay: -((i * 1.3) % 10),
+        drift: i % 2 === 0 ? 18 : -18,
+        opacity: 0.45 + (i % 4) * 0.14,
+        isSparkle: theme === 'newyear' && i % 4 === 0,
+      })),
+    [theme]
+  );
+
+  if (!theme || !FESTIVE_CONFIG.enableSnow) return null;
+
+  return (
+    <div className="festive-snow-layer" aria-hidden="true">
+      {flakes.map((flake) => (
+        <span
+          key={flake.id}
+          className={`festive-snowflake ${flake.isSparkle ? 'festive-snowflake--gold' : ''}`}
+          style={{
+            left: flake.left,
+            width: `${flake.size}px`,
+            height: `${flake.size}px`,
+            opacity: flake.opacity,
+            animationDuration: `${flake.duration}s`,
+            animationDelay: `${flake.delay}s`,
+            '--snow-drift': `${flake.drift}px`,
+          }}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -529,6 +573,8 @@ export function MobileAppNavigation({ activeTab, onTabChange, downloadCount }) {
 
   return (
     <>
+      <FestiveSnowfall theme={theme} />
+
       <FestiveHomeIntro
         theme={theme}
         activeTab={activeTab}
