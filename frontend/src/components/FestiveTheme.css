@@ -38,46 +38,6 @@
     }
 }
 
-.festive-snow-toggle {
-    position: fixed;
-    bottom: 84px;
-    left: 14px;
-    z-index: 951;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 48px;
-    height: 48px;
-    padding: 11px;
-    border: 1px solid rgba(186, 230, 253, 0.7);
-    border-radius: 50%;
-    background: linear-gradient(145deg, #0c4a6e, #0369a1);
-    color: #e0f2fe;
-    box-shadow: 0 8px 20px rgba(2, 6, 23, 0.35);
-    cursor: pointer;
-    transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
-}
-
-.festive-snow-toggle svg {
-    width: 100%;
-    height: 100%;
-}
-
-.festive-snow-toggle.is-active {
-    background: linear-gradient(145deg, #e0f2fe, #7dd3fc);
-    color: #075985;
-    box-shadow: 0 0 16px rgba(125, 211, 252, 0.75);
-}
-
-.festive-snow-toggle:hover {
-    transform: translateY(-2px);
-}
-
-.festive-snow-toggle:focus-visible {
-    outline: 2px solid #f8fafc;
-    outline-offset: 3px;
-}
-
 /* ============================================================================
    UI STICKERS (HEADER, HEADINGS, EMPTY STATE, TAB BAR)
    ============================================================================ */
@@ -837,4 +797,147 @@
     .festive-tab-spark {
         animation: none !important;
     }
+}
+
+/* ============================================================================
+   SNOWFALL FADE / PAUSE TRANSITION
+   ============================================================================ */
+.festive-snow-layer {
+  transition: opacity 0.45s ease;
+}
+
+.festive-snow-layer.is-paused {
+  opacity: 0;
+}
+
+.festive-snow-layer.is-paused .festive-snowflake {
+  animation-play-state: paused;
+}
+
+/* ============================================================================
+   TEMPORARY FREEZE SNOW LEAF TOGGLE BUTTON
+   ============================================================================ */
+.festive-snow-toggle {
+  position: fixed;
+  left: 14px;
+  bottom: 86px; /* Mirrors Santa Guide above mobile-tabbar */
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 54px;
+  padding: 6px;
+  border-radius: 50% 50% 50% 14px; /* Subtle leaf-drop silhouette */
+  border: 1.5px solid rgba(186, 230, 253, 0.7);
+  background: linear-gradient(145deg, rgba(14, 116, 144, 0.88), rgba(15, 23, 42, 0.9));
+  backdrop-filter: blur(8px);
+  box-shadow:
+    0 8px 22px rgba(2, 132, 199, 0.4),
+    inset 0 0 12px rgba(224, 242, 254, 0.35);
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+}
+
+.festive-snow-toggle:active {
+  transform: scale(0.92);
+}
+
+.festive-snow-toggle.is-active {
+  animation: festiveFrostFloat 3.2s ease-in-out infinite;
+}
+
+.festive-snow-toggle.is-off {
+  border-color: rgba(148, 163, 184, 0.45);
+  background: linear-gradient(145deg, rgba(30, 41, 59, 0.84), rgba(15, 23, 42, 0.88));
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+}
+
+.festive-snow-toggle-frost {
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 1px dashed rgba(186, 230, 253, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.festive-snow-toggle.is-active .festive-snow-toggle-frost {
+  opacity: 1;
+  animation: festiveFrostPulse 2.4s ease-in-out infinite;
+}
+
+.festive-frost-leaf-svg {
+  width: 36px;
+  height: 36px;
+  transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2), filter 0.25s ease;
+}
+
+.festive-frost-leaf-svg.is-frozen {
+  filter: drop-shadow(0 0 6px rgba(125, 211, 252, 0.85));
+  transform: rotate(-4deg) scale(1.04);
+}
+
+.festive-frost-crystals {
+  transform-origin: center;
+  animation: festiveCrystalTwinkle 2.2s ease-in-out infinite;
+}
+
+.festive-snow-toggle-badge {
+  position: absolute;
+  bottom: -7px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  background: #bae6fd;
+  color: #0c4a6e;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.festive-snow-toggle.is-off .festive-snow-toggle-badge {
+  background: #475569;
+  color: #e2e8f0;
+}
+
+@keyframes festiveFrostFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes festiveFrostPulse {
+  0%, 100% {
+    transform: scale(0.98);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.95;
+  }
+}
+
+@keyframes festiveCrystalTwinkle {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .festive-snow-toggle.is-active,
+  .festive-snow-toggle-frost,
+  .festive-frost-crystals {
+    animation: none !important;
+  }
 }

@@ -570,36 +570,10 @@ export function MobileAppHeader({ isOnline }) {
 export function MobileAppNavigation({ activeTab, onTabChange, downloadCount }) {
   const theme = getActiveFestiveTheme();
   const [guideOpenSignal, setGuideOpenSignal] = useState(0);
-  const [snowEnabled, setSnowEnabled] = useState(false);
-  const snowButtonLabel = snowEnabled ? 'Turn snowfall off' : 'Turn snowfall on';
 
   return (
     <>
-      <FestiveSnowfall theme={snowEnabled ? theme : null} />
-
-      {theme && FESTIVE_CONFIG.enableSnow && (
-        <button
-          type="button"
-          className={`festive-snow-toggle ${snowEnabled ? 'is-active' : ''}`}
-          aria-label={snowButtonLabel}
-          aria-pressed={snowEnabled}
-          title={snowButtonLabel}
-          onClick={() => setSnowEnabled((enabled) => !enabled)}
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7" />
-            <path d="m8 4 4 2 4-2M8 20l4-2 4 2M4.8 10.5 5.5 7l-3.1-1.8m18.8 11.6L18.1 15l.7-3.5M4.8 13.5l.7 3.5-3.1 1.8m18.8-11.6L18.1 9l.7 3.5" />
-          </svg>
-        </button>
-      )}
+      <FestiveSnowfall theme={theme} />
 
       <FestiveHomeIntro
         theme={theme}
