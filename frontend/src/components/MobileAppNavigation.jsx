@@ -11,7 +11,8 @@ import './FestiveTheme.css';
    ============================================================================ */
 export const FESTIVE_CONFIG = {
   mode: 'christmas', // 'auto' | 'christmas' | 'newyear' | 'off'
-  enableSnow: true,
+  enableSnow: true, // Default snowfall
+  enableSnowToggle: true, // Show/hide the temporary freeze snow leaf button
   enableIntroSleigh: true,
   enableSantaGuide: true,
   enableStickers: true,
@@ -231,11 +232,86 @@ function SantaAvatarSvg() {
   );
 }
 
+function FreezeSnowLeafSvg({ active }) {
+  return (
+    <svg
+      className={`festive-frost-leaf-svg ${active ? 'is-frozen' : ''}`}
+      viewBox="0 0 64 64"
+      fill="none"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="frost-leaf-fill" x1="12" y1="52" x2="52" y2="10" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor={active ? '#0284c7' : '#475569'} />
+          <stop offset="55%" stopColor={active ? '#38bdf8' : '#64748b'} />
+          <stop offset="100%" stopColor={active ? '#e0f2fe' : '#94a3b8'} />
+        </linearGradient>
+      </defs>
+
+      {/* Frosted leaf silhouette */}
+      <path
+        d="M15 49C13 31 25 14 51 11C49 36 35 51 15 49Z"
+        fill="url(#frost-leaf-fill)"
+        stroke={active ? '#e0f2fe' : '#cbd5e1'}
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+
+      {/* Stem & icy central vein */}
+      <path
+        d="M11 53L44 19"
+        stroke={active ? '#ffffff' : '#e2e8f0'}
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+
+      {/* Crystalline frost veins (snowflake chevron branches) */}
+      <path
+        d="M22 42V32M22 42H32M30 34V25M30 34H39M38 26V19M38 26H45"
+        stroke={active ? '#e0f2fe' : '#cbd5e1'}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+
+      {/* Floating ice crystal sparkles when active */}
+      {active && (
+        <g className="festive-frost-crystals">
+          <path d="M16 14V22M12 18H20" stroke="#bae6fd" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="51" cy="43" r="2.6" fill="#e0f2fe" />
+          <circle cx="44" cy="51" r="1.8" fill="#7dd3fc" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+export function SnowToggleButton({ theme, enabled, onToggle }) {
+  if (!theme || !FESTIVE_CONFIG.enableSnowToggle) return null;
+
+  return (
+    <button
+      type="button"
+      className={`festive-snow-toggle ${enabled ? 'is-active' : 'is-off'}`}
+      aria-pressed={enabled}
+      aria-label={enabled ? 'Turn off snowfall effect' : 'Turn on snowfall effect'}
+      title={enabled ? 'Freeze Snow: ON' : 'Freeze Snow: OFF'}
+      onClick={onToggle}
+    >
+      <span className="festive-snow-toggle-frost" aria-hidden="true" />
+      <FreezeSnowLeafSvg active={enabled} />
+      <span className="festive-snow-toggle-badge">{enabled ? 'Snow' : 'Off'}</span>
+    </button>
+  );
+}
+
 /* ============================================================================
    CONTINUOUS SNOWFALL OVERLAY
    ============================================================================ */
 
-export function FestiveSnowfall({ theme }) {
+const SNOW_PREF_KEY = 'ownmedia_festive_snow_enabled';
+
+export function FestiveSnowfall({ theme, enabled = true }) {
   const flakes = useMemo(
     () =>
       Array.from({ length: 28 }, (_, i) => ({
@@ -251,10 +327,13 @@ export function FestiveSnowfall({ theme }) {
     [theme]
   );
 
-  if (!theme || !FESTIVE_CONFIG.enableSnow) return null;
+  if (!theme) return null;
 
   return (
-    <div className="festive-snow-layer" aria-hidden="true">
+    <div
+      className={`festive-snow-layer ${enabled ? 'is-snowing' : 'is-paused'}`}
+      aria-hidden="true"
+    >
       {flakes.map((flake) => (
         <span
           key={flake.id}
@@ -570,15 +649,36 @@ export function MobileAppHeader({ isOnline }) {
 export function MobileAppNavigation({ activeTab, onTabChange, downloadCount }) {
   const theme = getActiveFestiveTheme();
   const [guideOpenSignal, setGuideOpenSignal] = useState(0);
+  const [snowEnabled, setSnowEnabled] = useState(() => {
+    if (typeof window === 'undefined') return FESTIVE_CONFIG.enableSnow;
+    const saved = window.localStorage.getItem(SNOW_PREF_KEY);
+    return saved === null ? FESTIVE_CONFIG.enableSnow : saved === '1';
+  });
+
+  const handleToggleSnow = () => {
+    setSnowEnabled((prev) => {
+      const next = !prev;
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(SNOW_PREF_KEY, next ? '1' : '0');
+      }
+      return next;
+    });
+  };
 
   return (
     <>
-      <FestiveSnowfall theme={theme} />
+      <FestiveSnowfall theme={theme} enabled={snowEnabled} />
 
       <FestiveHomeIntro
         theme={theme}
         activeTab={activeTab}
         onStartGuide={() => setGuideOpenSignal((n) => n + 1)}
+      />
+
+      <SnowToggleButton
+        theme={theme}
+        enabled={snowEnabled}
+        onToggle={handleToggleSnow}
       />
 
       <SantaFeatureGuide
