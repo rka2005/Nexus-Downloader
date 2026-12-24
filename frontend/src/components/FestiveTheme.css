@@ -1,0 +1,800 @@
+/* ============================================================================
+   CONTINUOUS FALLING SNOW
+   ============================================================================ */
+.festive-snow-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 900;
+}
+
+.festive-snowflake {
+    position: absolute;
+    top: -16px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #ffffff 30%, rgba(255, 255, 255, 0.25) 100%);
+    box-shadow: 0 0 6px rgba(255, 255, 255, 0.7);
+    animation: festiveSnowFall linear infinite;
+    will-change: transform;
+}
+
+.festive-snowflake--gold {
+    background: radial-gradient(circle, #fde047 35%, rgba(250, 204, 21, 0.2) 100%);
+    box-shadow: 0 0 8px rgba(250, 204, 21, 0.8);
+}
+
+@keyframes festiveSnowFall {
+    0% {
+        transform: translate3d(0, -10px, 0) rotate(0deg);
+    }
+
+    50% {
+        transform: translate3d(var(--snow-drift, 16px), 52vh, 0) rotate(180deg);
+    }
+
+    100% {
+        transform: translate3d(0, 105vh, 0) rotate(360deg);
+    }
+}
+
+/* ============================================================================
+   UI STICKERS (HEADER, HEADINGS, EMPTY STATE, TAB BAR)
+   ============================================================================ */
+.festive-logo-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.festive-logo-hat {
+    position: absolute;
+    top: -13px;
+    left: -8px;
+    width: 28px;
+    height: 28px;
+    transform: rotate(-16deg);
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25));
+    pointer-events: none;
+}
+
+.festive-header-pill {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    vertical-align: middle;
+    color: #ffffff;
+    background: linear-gradient(135deg, #dc2626, #16a34a);
+}
+
+.mobile-app-header--newyear .festive-header-pill {
+    background: linear-gradient(135deg, #2563eb, #eab308);
+}
+
+.festive-header-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.festive-header-tree {
+    width: 26px;
+    height: 26px;
+    animation: festiveGentleSway 3.5s ease-in-out infinite;
+}
+
+.festive-heading-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.festive-inline-sticker {
+    width: 26px;
+    height: 26px;
+}
+
+.festive-empty-icon-wrap {
+    position: relative;
+    display: inline-flex;
+}
+
+.festive-empty-hat {
+    position: absolute;
+    top: -14px;
+    right: -10px;
+    width: 28px;
+    height: 28px;
+    transform: rotate(15deg);
+}
+
+.festive-tab-spark {
+    position: absolute;
+    top: -3px;
+    right: -5px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #facc15;
+    box-shadow: 0 0 8px #facc15;
+    animation: festivePulse 1.6s ease-in-out infinite;
+}
+
+.mobile-tabbar--christmas {
+    border-top: 2px solid rgba(220, 38, 38, 0.35);
+}
+
+.mobile-tabbar--newyear {
+    border-top: 2px solid rgba(250, 204, 21, 0.45);
+}
+
+/* ============================================================================
+   HOME INTRO: FLYING SANTA SLEIGH + FALLING GIFT + UNWRAP + CELEBRATION
+   ============================================================================ */
+.festive-intro-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: radial-gradient(circle at top, rgba(15, 23, 42, 0.82), rgba(2, 6, 23, 0.92));
+    backdrop-filter: blur(6px);
+    animation: festiveFadeIn 0.35s ease forwards;
+}
+
+.festive-intro--exiting {
+    animation: festiveFadeOut 0.45s ease forwards;
+}
+
+.festive-skip-btn {
+    position: fixed;
+    top: 18px;
+    right: 18px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(15, 23, 42, 0.65);
+    color: #f8fafc;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    z-index: 1010;
+}
+
+/* Sleigh Flight */
+.festive-sleigh-stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+.festive-sleigh-runner {
+    position: absolute;
+    top: 18%;
+    left: -300px;
+    width: 260px;
+    animation: festiveSleighFly 2.55s cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+.festive-sleigh-svg {
+    width: 100%;
+    height: auto;
+    filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.45));
+}
+
+@keyframes festiveSleighFly {
+    0% {
+        transform: translate3d(0, 20px, 0) rotate(-4deg);
+    }
+
+    35% {
+        transform: translate3d(45vw, -22px, 0) rotate(3deg);
+    }
+
+    70% {
+        transform: translate3d(92vw, 10px, 0) rotate(-3deg);
+    }
+
+    100% {
+        transform: translate3d(135vw, -30px, 0) rotate(-6deg);
+    }
+}
+
+/* Gift Drop */
+.festive-dropping-gift {
+    position: absolute;
+    top: 22%;
+    left: 50%;
+    transform: translateX(-50%);
+    opacity: 0;
+    animation: festiveGiftDrop 1.35s cubic-bezier(0.22, 0.9, 0.32, 1) 1.05s forwards;
+}
+
+@keyframes festiveGiftDrop {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -20px) scale(0.4) rotate(-18deg);
+    }
+
+    15% {
+        opacity: 1;
+    }
+
+    75% {
+        transform: translate(-50%, 34vh) scale(1.06) rotate(6deg);
+    }
+
+    88% {
+        transform: translate(-50%, 31vh) scale(0.96) rotate(-3deg);
+    }
+
+    100% {
+        opacity: 1;
+        transform: translate(-50%, 34vh) scale(1) rotate(0deg);
+    }
+}
+
+/* Gift Box Geometry & Unwrapping */
+.festive-unwrap-stage {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 180px;
+    height: 180px;
+}
+
+.festive-gift-box {
+    position: relative;
+    width: 96px;
+    height: 86px;
+}
+
+.festive-gift-box--open {
+    animation: festiveGiftShake 0.4s ease-in-out;
+}
+
+.festive-gift-body {
+    position: absolute;
+    bottom: 0;
+    left: 6px;
+    width: 84px;
+    height: 62px;
+    border-radius: 10px;
+    background: linear-gradient(145deg, #ef4444, #b91c1c);
+    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.45);
+}
+
+.festive-gift-body::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 16px;
+    transform: translateX(-50%);
+    background: linear-gradient(180deg, #fde047, #eab308);
+}
+
+.festive-theme--newyear .festive-gift-body {
+    background: linear-gradient(145deg, #2563eb, #1e3a8a);
+}
+
+.festive-gift-lid {
+    position: absolute;
+    top: 12px;
+    left: 0;
+    width: 96px;
+    height: 22px;
+    border-radius: 8px;
+    background: linear-gradient(145deg, #f87171, #dc2626);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    z-index: 2;
+}
+
+.festive-theme--newyear .festive-gift-lid {
+    background: linear-gradient(145deg, #3b82f6, #1d4ed8);
+}
+
+.festive-gift-lid::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 50%;
+    width: 16px;
+    transform: translateX(-50%);
+    background: #fde047;
+}
+
+.festive-gift-bow {
+    position: absolute;
+    top: -14px;
+    left: 50%;
+    width: 34px;
+    height: 16px;
+    transform: translateX(-50%);
+    border-radius: 999px;
+    border: 4px solid #fde047;
+}
+
+.festive-gift-lid--open {
+    animation: festiveLidPop 0.9s cubic-bezier(0.2, 0.9, 0.3, 1) 0.25s forwards;
+}
+
+@keyframes festiveGiftShake {
+
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+
+    25% {
+        transform: rotate(-7deg) scale(1.04);
+    }
+
+    50% {
+        transform: rotate(7deg) scale(1.06);
+    }
+
+    75% {
+        transform: rotate(-4deg);
+    }
+}
+
+@keyframes festiveLidPop {
+    0% {
+        transform: translate(0, 0) rotate(0deg);
+        opacity: 1;
+    }
+
+    100% {
+        transform: translate(42px, -95px) rotate(38deg);
+        opacity: 0;
+    }
+}
+
+.festive-gift-glow {
+    position: absolute;
+    inset: -16px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(253, 224, 71, 0.85), rgba(253, 224, 71, 0) 70%);
+    opacity: 0;
+    animation: festiveGlowBurst 0.9s ease 0.3s forwards;
+}
+
+@keyframes festiveGlowBurst {
+    0% {
+        opacity: 0;
+        transform: scale(0.4);
+    }
+
+    50% {
+        opacity: 1;
+        transform: scale(1.6);
+    }
+
+    100% {
+        opacity: 0;
+        transform: scale(2.2);
+    }
+}
+
+/* Confetti Burst */
+.festive-confetti-burst {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.festive-confetti-piece {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 9px;
+    height: 14px;
+    border-radius: 2px;
+    background: #fde047;
+    opacity: 0;
+    animation: festiveConfettiFly 0.95s cubic-bezier(0.16, 1, 0.3, 1) calc(0.28s + var(--delay)) forwards;
+}
+
+.festive-confetti-piece:nth-child(3n) {
+    background: #ef4444;
+}
+
+.festive-confetti-piece:nth-child(3n + 1) {
+    background: #22c55e;
+}
+
+.festive-confetti-piece:nth-child(4n) {
+    background: #38bdf8;
+}
+
+@keyframes festiveConfettiFly {
+    0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) rotate(var(--angle)) translateY(0) scale(0.5);
+    }
+
+    80% {
+        opacity: 1;
+    }
+
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) rotate(var(--angle)) translateY(-130px) rotate(240deg) scale(1);
+    }
+}
+
+/* Celebration Welcome Card + Exit Animation */
+.festive-welcome-card {
+    width: min(92vw, 380px);
+    padding: 28px 24px 24px;
+    border-radius: 24px;
+    text-align: center;
+    color: #f8fafc;
+    background: linear-gradient(160deg, #991b1b 0%, #14532d 100%);
+    border: 1px solid rgba(253, 224, 71, 0.45);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    animation: festiveCardPopIn 0.5s cubic-bezier(0.18, 0.9, 0.28, 1.15) forwards;
+}
+
+.festive-theme--newyear .festive-welcome-card {
+    background: linear-gradient(160deg, #1e1b4b 0%, #1d4ed8 100%);
+}
+
+.festive-welcome-card.is-exiting {
+    animation: festiveCardExit 0.42s cubic-bezier(0.4, 0, 0.8, 0.2) forwards;
+}
+
+@keyframes festiveCardPopIn {
+    0% {
+        opacity: 0;
+        transform: translateY(34px) scale(0.75);
+    }
+
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes festiveCardExit {
+    0% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+
+    100% {
+        opacity: 0;
+        transform: translateY(-28px) scale(0.84);
+    }
+}
+
+.festive-welcome-stickers {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.festive-welcome-stickers svg {
+    width: 44px;
+    height: 44px;
+}
+
+.festive-welcome-badge {
+    display: inline-block;
+    margin: 0 0 8px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #1e293b;
+    background: #fde047;
+}
+
+.festive-welcome-title {
+    margin: 0 0 10px;
+    font-size: 1.7rem;
+    line-height: 1.15;
+}
+
+.festive-welcome-subtitle {
+    margin: 0 0 22px;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    color: rgba(248, 250, 252, 0.9);
+}
+
+.festive-welcome-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.festive-btn-primary,
+.festive-btn-secondary {
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: 14px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    border: none;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.festive-btn-primary {
+    background: #fde047;
+    color: #0f172a;
+}
+
+.festive-btn-secondary {
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.festive-btn-primary:active,
+.festive-btn-secondary:active {
+    transform: scale(0.97);
+}
+
+/* ============================================================================
+   ANIMATED SANTA FEATURE GUIDE MASCOT
+   ============================================================================ */
+.festive-santa-guide {
+    position: fixed;
+    right: 14px;
+    bottom: 84px;
+    /* Sits cleanly above mobile-tabbar */
+    z-index: 950;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+}
+
+.festive-santa-launcher {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 60px;
+    height: 60px;
+    padding: 4px;
+    border-radius: 50%;
+    border: 2px solid #fde047;
+    background: linear-gradient(145deg, #dc2626, #991b1b);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+    animation: festiveSantaBob 2.6s ease-in-out infinite;
+}
+
+.festive-santa-avatar {
+    width: 50px;
+    height: 50px;
+}
+
+.festive-santa-arm {
+    transform-origin: 56px 54px;
+    animation: festiveSantaWave 1.8s ease-in-out infinite;
+}
+
+.festive-santa-tag {
+    position: absolute;
+    bottom: -6px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 0.65rem;
+    font-weight: 800;
+    background: #fde047;
+    color: #0f172a;
+}
+
+.festive-santa-bubble {
+    width: min(84vw, 290px);
+    padding: 14px 16px;
+    border-radius: 18px 18px 4px 18px;
+    background: #0f172a;
+    color: #f8fafc;
+    border: 1px solid rgba(253, 224, 71, 0.45);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.4);
+    animation: festiveBubbleIn 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.1) forwards;
+}
+
+.festive-santa-bubble.is-exiting {
+    animation: festiveBubbleOut 0.26s ease forwards;
+}
+
+.festive-santa-bubble-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.festive-santa-step-pill {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #fde047;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.festive-santa-close {
+    border: none;
+    background: transparent;
+    color: #cbd5e1;
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.festive-santa-greeting {
+    margin: 0 0 4px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #86efac;
+}
+
+.festive-santa-bubble h3 {
+    margin: 0 0 4px;
+    font-size: 1rem;
+}
+
+.festive-santa-bubble p {
+    margin: 0 0 12px;
+    font-size: 0.86rem;
+    line-height: 1.45;
+    color: #e2e8f0;
+}
+
+.festive-santa-bubble-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+}
+
+.festive-link-btn {
+    border: none;
+    background: transparent;
+    color: #cbd5e1;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 6px 8px;
+}
+
+.festive-next-btn {
+    border: none;
+    border-radius: 10px;
+    padding: 7px 14px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    background: #fde047;
+    color: #0f172a;
+    cursor: pointer;
+}
+
+/* ============================================================================
+   SHARED KEYFRAMES & REDUCED MOTION
+   ============================================================================ */
+@keyframes festiveFadeIn {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes festiveFadeOut {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes festiveGentleSway {
+
+    0%,
+    100% {
+        transform: rotate(-5deg);
+    }
+
+    50% {
+        transform: rotate(5deg);
+    }
+}
+
+@keyframes festivePulse {
+
+    0%,
+    100% {
+        transform: scale(0.9);
+        opacity: 0.75;
+    }
+
+    50% {
+        transform: scale(1.25);
+        opacity: 1;
+    }
+}
+
+@keyframes festiveSantaBob {
+
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-6px);
+    }
+}
+
+@keyframes festiveSantaWave {
+
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+
+    35% {
+        transform: rotate(18deg);
+    }
+
+    65% {
+        transform: rotate(-10deg);
+    }
+}
+
+@keyframes festiveBubbleIn {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.9);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes festiveBubbleOut {
+    from {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+
+    to {
+        opacity: 0;
+        transform: translateY(10px) scale(0.9);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .festive-snowflake,
+    .festive-santa-launcher,
+    .festive-santa-arm,
+    .festive-header-tree,
+    .festive-tab-spark {
+        animation: none !important;
+    }
+}
