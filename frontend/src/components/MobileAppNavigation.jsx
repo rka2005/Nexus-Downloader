@@ -10,7 +10,7 @@ import './FestiveTheme.css';
    - 'off'       : Disable all festive UI & animations instantly
    ============================================================================ */
 export const FESTIVE_CONFIG = {
-  mode: 'christmas', // 'auto' | 'christmas' | 'newyear' | 'off'
+  mode: 'newyear', // 'auto' | 'christmas' | 'newyear' | 'off'
   enableSnow: true,
   enableIntroSleigh: true,
   enableSantaGuide: true,
